@@ -1,7 +1,8 @@
 <?php
 // api/logout.php
-// Destroys the session. POST-only so CSRF protection applies (a GET logout link
-// would let an attacker force-log-out a user via <img src=".../logout.php">).
+// Clears session data and the session cookie. The UI calls it using POST so
+// bootstrap.php validates the CSRF token. This handler itself has no method guard;
+// bootstrap skips CSRF verification for GET, HEAD, and OPTIONS.
 
 require_once __DIR__ . '/../config/bootstrap.php';
 header('Content-Type: application/json');

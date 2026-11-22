@@ -1,3 +1,9 @@
+"""Command-line XLSX-to-CSV adapter used by the PHP upload handler.
+
+Usage: ``python python/xlsx_to_csv.py input.xlsx output.csv``. JSON is printed
+to stdout so PHP can display conversion metadata or an actionable error.
+"""
+
 # python/xlsx_to_csv.py
 # Converts an uploaded .xlsx workbook into the CSV the import steps read, so Excel
 # files go through the same checks and review screen as CSV files.
@@ -19,10 +25,12 @@ HEADER_SEARCH_ROWS = 30              # title rows can sit above the real header
 
 
 class ConvertError(Exception):
+    """Workbook-validation error whose message can be shown by the PHP importer."""
     pass
 
 
 def cell_text(value):
+    """Render a spreadsheet scalar as text, preserving dates and whole numbers."""
     if value is None:
         return ''
     if isinstance(value, bool):
@@ -39,7 +47,10 @@ def cell_text(value):
 
 
 def find_header(sheet):
-    """Row number and cells of the header: the first row with 3+ filled cells."""
+    """Find a header in the first 30 rows: prefer 3+ filled cells.
+
+    If none qualifies, return the first nonempty row, or None for an empty sheet.
+    """
     first_filled = None
     for number, row in enumerate(sheet.iter_rows(max_row=HEADER_SEARCH_ROWS, values_only=True), start=1):
         cells = [cell_text(c).strip() for c in row]
@@ -52,12 +63,19 @@ def find_header(sheet):
 
 
 def clean_headers(cells):
+    """Trim trailing unnamed columns and label interior blank column headings."""
     while cells and cells[-1] == '':
         cells = cells[:-1]
     return [c if c else 'Column %d' % (i + 1) for i, c in enumerate(cells)]
 
 
 def convert(source, target):
+    """Write the first usable visible worksheet to UTF-8 CSV.
+
+    Returns sheet, sheets, and header_row metadata. Rejects an oversized ZIP
+    expansion or converted CSV with ConvertError. Formulas use cached results
+    from data_only mode; blank interior rows are retained and trailing blanks dropped.
+    """
     try:
         with zipfile.ZipFile(source) as archive:
             if sum(item.file_size for item in archive.infolist()) > MAX_UNZIPPED_BYTES:
@@ -110,6 +128,7 @@ def convert(source, target):
 
 
 def main():
+    """Convert two command-line paths and emit one JSON result or error object."""
     try:
         result = convert(sys.argv[1], sys.argv[2])
     except ConvertError as e:

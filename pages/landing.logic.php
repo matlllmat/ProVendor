@@ -1,6 +1,7 @@
 <?php
 // pages/landing.logic.php
-// Auth guard, logout, and page-level data for the landing (setup) page.
+// Auth guard and account data for initial store setup. Existing stores normally
+// redirect to Dashboard; ?add keeps setup accessible. Logout uses its own API.
 
 require_once __DIR__ . '/../config/bootstrap.php';
 

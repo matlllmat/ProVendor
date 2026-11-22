@@ -1,6 +1,6 @@
 <?php
 // pages/settings.view.php
-// The Settings page was merged into My Store (import.view.php) as its
+// Forecast settings now live in Settings (import.view.php) as its
 // "Forecast Range" tab. Kept as a redirect so old links / bookmarks still work.
 
 require_once __DIR__ . '/../config/bootstrap.php';

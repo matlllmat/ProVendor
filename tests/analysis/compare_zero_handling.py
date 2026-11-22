@@ -1,12 +1,16 @@
-# python/compare_zero_handling.py
+# tests/analysis/compare_zero_handling.py
+# Offline research only. Requires synthetic_slow_sparse.csv and synthetic_slow_zerofilled.csv beside
+# this script. These historical input datasets are not included in the repository.
 # Measures what recording zero-sales days does to forecast quality, across a
 # gradient from daily-selling to rarely-selling products.
 #
 # Both formats are trained on the same calendar range and evaluated against the
 # same 30-day holdout, so the only variable is whether no-sale days are present.
-# Prophet settings and the Newsvendor computation mirror python/app.py exactly.
+# This is a standalone experimental model, not a production equivalence test:
+# yearly seasonality is always enabled and its simplified zero-salvage
+# Newsvendor calculation does not include the production shelf-life/AR(1) rules.
 #
-# Run:  python python/compare_zero_handling.py
+# Run:  python tests/analysis/compare_zero_handling.py
 
 import warnings, logging, math, os
 warnings.filterwarnings('ignore')
@@ -24,11 +28,13 @@ HOLDOUT = 30
 
 
 def load(path):
+    """Read a synthetic CSV, parsing its date column as timestamps."""
     df = pd.read_csv(path, parse_dates=['date'])
     return df
 
 
 def fit_forecast(train, horizon):
+    """Fit the fixed-seasonality experimental model and return future forecast rows."""
     m = Prophet(yearly_seasonality=True, weekly_seasonality=True, daily_seasonality=False)
     m.fit(train)
     fc = m.predict(m.make_future_dataframe(periods=horizon))
@@ -36,7 +42,7 @@ def fit_forecast(train, horizon):
 
 
 def newsvendor(fc, cost, price):
-    """app.py /optimize, with rho=0 and no stock on hand."""
+    """Experimental zero-salvage order estimate with no stock or AR(1) correction."""
     mu  = fc['yhat'].clip(lower=0).sum()
     # Prophet's interval_width defaults to 0.80 here too — divide by the 80% z
     # (1.2816), not 1.96, to match the corrected formula in app.py.
@@ -47,10 +53,12 @@ def newsvendor(fc, cost, price):
 
 
 def mape(actual, pred):
+    """Mean absolute percentage error, flooring each actual-value denominator at one."""
     return float((abs(actual - pred) / actual.clip(lower=1)).mean() * 100)
 
 
 def wape(actual, pred):
+    """Total absolute error as a percent of actual units, with a denominator floor of one."""
     return float(abs(actual - pred).sum() / max(actual.sum(), 1) * 100)
 
 

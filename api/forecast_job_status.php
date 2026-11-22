@@ -1,7 +1,8 @@
 <?php
 // api/forecast_job_status.php
-// Progress for the user's latest background forecast job. Polled by the floating
-// progress pill (includes/forecast_progress.php) — GET, read-only, no CSRF.
+// GET: the authenticated user's latest catalogue-job status for the progress pill.
+// getLatestForecastJob() can mark a stale queued/running job as failed, so this
+// status lookup can update job bookkeeping even though it does not run forecasts.
 
 require_once __DIR__ . '/../config/bootstrap.php';
 header('Content-Type: application/json');

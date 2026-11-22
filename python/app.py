@@ -1,3 +1,11 @@
+"""Flask forecasting, evaluation, restock optimization, and pattern analysis.
+
+Run from the repository root with ``python python/app.py``. PHP calls the local
+service through includes/flask_client.php; sheets.py contributes the Sheets
+blueprint. Routes compute or read data; PHP owns application persistence.
+See README.md in this directory for inputs, thresholds, and environment setup.
+"""
+
 # python/app.py
 # ProVendor Flask ML server.
 # Start with: python python/app.py  (run from the ProVendor root)
@@ -20,7 +28,8 @@ app = Flask(__name__)
 # Google Sheets reader (/sheets/read, /sheets/account) — see python/sheets.py
 app.register_blueprint(sheets_bp)
 
-# Suppress Prophet's verbose Stan output and optional Plotly import notice
+# Reduce Prophet/cmdstan logging; the Plotly import message, if emitted during
+# the earlier imports, is not suppressed retroactively by these logger levels.
 logging.getLogger('prophet').setLevel(logging.WARNING)
 logging.getLogger('cmdstanpy').setLevel(logging.WARNING)
 logging.getLogger('prophet.plot').setLevel(logging.ERROR)
@@ -35,11 +44,13 @@ DB = {
 }
 
 def get_db():
+    """Open a PyMySQL connection using DB; callers close it in finally blocks."""
     return pymysql.connect(**DB)
 
 # ── Health check ──────────────────────────────────────────────────────────────
 @app.route('/health', methods=['GET'])
 def health():
+    """Return Flask liveness JSON; this does not test database or SMTP access."""
     return jsonify({'status': 'ok'})
 
 def weighted_ape(actual, predicted):
@@ -61,6 +72,11 @@ def weighted_ape(actual, predicted):
 # Output (JSON): { historical: [{date, actual}], forecast: [{date, predicted, lower, upper}] }
 @app.route('/forecast/category', methods=['POST'])
 def forecast_category():
+    """Forecast aggregated category or store sales without writing results.
+
+    Expects user_id and optional category/days in request JSON. Returns historical
+    and future date/quantity series; returns 404 when the selected sales are empty.
+    """
     body     = request.get_json()
     user_id  = body.get('user_id')
     category = body.get('category')   # None means all categories combined
@@ -116,7 +132,7 @@ def forecast_category():
     historical.columns = ['date', 'actual']
     historical['date'] = historical['date'].dt.strftime('%Y-%m-%d')
 
-    # Forecast — only the future portion, clipped to non-negative
+    # Forecast — future rows; predicted/lower values are clipped to non-negative
     future_rows = forecast[forecast['ds'] > last_actual][['ds', 'yhat', 'yhat_lower', 'yhat_upper']].copy()
     future_rows.columns = ['date', 'predicted', 'lower', 'upper']
     future_rows['date']      = future_rows['date'].dt.strftime('%Y-%m-%d')
@@ -232,9 +248,8 @@ def get_event_active_series(event, date_index):
 # that one day. Keep in step with MIN_CUSTOM_DATES in queries/events.query.php.
 MIN_CUSTOM_DATES = 2
 
-# Too few days of sales to forecast from: in backtests 30 days did as well as 45,
-# while 20 came out about 25% too low. Keep in step with MIN_FORECAST_DAYS in
-# queries/dashboard.query.php.
+# Minimum usable history rows after filling product gaps on store-sale days.
+# Keep in step with MIN_FORECAST_DAYS in queries/dashboard.query.php.
 MIN_FORECAST_DAYS = 30
 
 
@@ -259,13 +274,13 @@ def add_no_sale_days(cur, user_id, rows):
     return [{'ds': d['ds'], 'y': sold.get(d['ds'], 0)} for d in cur.fetchall()]
 
 
-# Days the sales must span before the yearly pattern is fitted. With much less it
-# has too little to learn from and sends the forecast wildly off, even down to 0;
-# in backtests slow sellers were still 17-40% too high at 370 days and fine by 500.
+# Minimum calendar-day span before product forecast/evaluation models enable
+# yearly seasonality. The category route has its own fixed seasonality settings.
 MIN_YEARLY_DAYS = 500
 
 
 def can_fit_yearly(dates):
+    """Whether the supplied date series spans at least MIN_YEARLY_DAYS days."""
     return (dates.max() - dates.min()).days >= MIN_YEARLY_DAYS
 
 
@@ -292,6 +307,7 @@ def count_event_instances(event, train_dates):
     train_end   = max(date_set)
 
     def trained(start, days):
+        """Whether an occurrence overlaps at least one usable training date."""
         return any(start + pd.Timedelta(days=o) in date_set for o in range(days + 1))
 
     if rec == 'custom':
@@ -334,10 +350,17 @@ def count_event_instances(event, train_dates):
 
 
 # ── Product-level forecast ─────────────────────────────────────────────────────
-# Input  (JSON): { user_id, product_id, days (default 30) }
-# Output (JSON): { historical: [{date, actual}], forecast: [{date, predicted, lower, upper}] }
+# Input (JSON): user_id, product_id, and either days (default 30) or an inclusive
+# from_date/to_date window after the last sale. Output includes historical rows,
+# forecast rows with components, and optional event_coefficients for PHP to cache.
 @app.route('/forecast/product', methods=['POST'])
 def forecast_product():
+    """Fit product demand with supported event regressors and return JSON.
+
+    Expects user_id/product_id and either days or from_date/to_date. Requires
+    at least MIN_FORECAST_DAYS usable history rows. Returns daily predictions,
+    components, and optional event coefficients; persistence belongs to PHP callers.
+    """
     body       = request.get_json()
     user_id    = body.get('user_id')
     product_id = body.get('product_id')
@@ -519,7 +542,8 @@ def forecast_product():
 # What fraction of a unit's cost is recovered when it survives the ordering
 # window unsold. Durable stock isn't a write-off — it sells in the next window —
 # but holding it isn't free either (shelf space, tied-up cash, shrinkage), so the
-# recovery is deliberately short of 1.0. Perishable stock recovers nothing.
+# recovery is deliberately short of 1.0. A declared shelf life within the order
+# horizon sets recovery to zero; shelf life beyond it retains the recovery rate.
 SALVAGE_RECOVERY_RATE = 0.95
 
 
@@ -532,6 +556,12 @@ SALVAGE_RECOVERY_RATE = 0.95
 #                  effective_days, window_capped, salvage_rate, critical_ratio }
 @app.route('/optimize', methods=['POST'])
 def optimize():
+    """Compute a stock-adjusted Newsvendor recommendation from forecast rows.
+
+    Reads prices, current stock, residual autocorrelation, and optional shelf life
+    from request JSON. Returns quantities, modeled profit, and window/variance
+    diagnostics. No database reads or writes are performed by this route.
+    """
     body          = request.get_json()
     forecast_data = body.get('forecast', [])
     cost_price    = float(body.get('cost_price', 0))
@@ -601,7 +631,7 @@ def optimize():
         total_std       *= inflation_factor
 
     # Newsvendor critical ratio: CR = Cu / (Cu + Co)
-    #   Underage Cu = p - s'  ... lost margin on a unit we failed to stock
+    #   Underage Cu = p - c   ... lost margin on a unit we failed to stock
     #   Overage  Co = c - s   ... cost sunk into a unit that didn't sell
     # which reduces to the standard CR = (p - c) / (p - s).
     #
@@ -633,8 +663,8 @@ def optimize():
 
     # Expected sales under demand D ~ N(μ, σ²) with supply level S:
     #   E[min(S, D)] = μ - σ · (φ(z) - z · (1 - Φ(z)))   where  z = (S - μ) / σ
-    # This is the true newsvendor objective. The previous `min(supply, mean)`
-    # treats demand as deterministic — fine if σ=0, optimistic otherwise.
+    # Normal-demand approximation to expected sales, clamped below at zero.
+    # The zero-variance branch uses deterministic min(supply, mean).
     total_supply = current_stock + order_qty
     if total_std > 0:
         z              = (total_supply - total_predicted) / total_std
@@ -664,7 +694,7 @@ def optimize():
 
 
 # ── Per-product forecast accuracy backtest ────────────────────────────────────
-# Walks forward: trains Prophet on all-but-the-last-N days of this product's
+# One holdout split: trains Prophet on all-but-the-last-N rows of this product's
 # sales, predicts the held-out window, and compares to actuals. Returns the
 # two error measures — WAPE (the main one) and MAE — plus a headline accuracy %
 # and the lag-1 residual autocorrelation that feeds the Newsvendor AR(1)
@@ -674,6 +704,13 @@ def optimize():
 # Output (JSON): { accuracy_pct, wape, actual_units, mae, horizon_days, n_test_days, residual_rho }
 @app.route('/forecast/product/evaluate', methods=['POST'])
 def evaluate_product_forecast():
+    """Evaluate one held-out tail of the stored product history.
+
+    Requires 52 usable rows: at least 45 train and 7 test. The default holdout
+    is min(30, one quarter of the history) with a 7-row floor; horizon_days can
+    override it within training limits. Returns WAPE, MAE, accuracy, and residual
+    autocorrelation without saving the result.
+    """
     body       = request.get_json()
     user_id    = body.get('user_id')
     product_id = body.get('product_id')
@@ -812,6 +849,12 @@ def evaluate_product_forecast():
 # Output (JSON): { accuracy_pct, wape, actual_units, mae, n_test_days } OR { error }
 @app.route('/forecast/product/evaluate_upload', methods=['POST'])
 def evaluate_product_forecast_upload():
+    """Train on stored history and score caller-supplied actual date/qty rows.
+
+    Expects user_id, product_id, and actuals in JSON; requires 45 usable training
+    rows. The PHP upload handler filters dates/products before invoking this route.
+    Returns error metrics without importing actuals or persisting forecasts.
+    """
     body       = request.get_json()
     user_id    = body.get('user_id')
     product_id = body.get('product_id')
@@ -913,6 +956,12 @@ def evaluate_product_forecast_upload():
 # Output (JSON): { suggestions, weekly_insights, data_summary }
 @app.route('/detect_patterns', methods=['POST'])
 def detect_patterns():
+    """Analyze store-wide historical sales for candidate seasonal events.
+
+    Uses user_id and existing_events from JSON. Returns yearly/monthly suggestions,
+    weekly insights, and date-coverage metadata. Existing events suppress overlapping
+    suggestions; candidates are not saved automatically.
+    """
     body            = request.get_json()
     user_id         = body.get('user_id')
     existing_events = body.get('existing_events', [])
@@ -1000,6 +1049,7 @@ def detect_patterns():
 
     if not yearly_spikes.empty:
         def md_to_doy(md):
+            """Map a month-day label to its day-of-year in the reference year."""
             try:
                 return pd.to_datetime('2024-' + md).timetuple().tm_yday
             except Exception:

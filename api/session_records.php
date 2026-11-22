@@ -1,7 +1,9 @@
 <?php
 // api/session_records.php
-// Returns a paginated list of sales records for one import session.
-// Only accessible to the session's owner.
+// Legacy import-session pagination endpoint, retained unchanged.
+// References countSessionRecords()/getSessionRecords(), which are absent from the
+// current query layer. Current dataset history uses list_versions.php and the
+// version export/restore endpoints instead. This is not a supported current UI route.
 
 require_once __DIR__ . '/../config/bootstrap.php';
 header('Content-Type: application/json');

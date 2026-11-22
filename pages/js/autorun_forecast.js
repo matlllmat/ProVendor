@@ -1,9 +1,8 @@
 // pages/js/autorun_forecast.js
-// Reusable auto-forecast engine, shared by:
-//   • landing.view.php — runs automatically right after the first CSV import
-//   • import.view.php   — re-runs after a re-import (Sales Data tab) and when the
-//                         forecast horizon changes (Forecast Range tab)
-//   • forecast.view.php — generates one product on demand
+// Reusable sequential forecast helper loaded by forecast.view.php, which uses
+// computeDayRange() for product-specific forecasts. run() remains available for
+// callback-driven callers. Setup and Settings now use the PHP background worker
+// through api/start_forecast_job.php rather than this browser-side loop.
 //
 // It is DOM-agnostic: callers pass the product list + a horizon (days) and supply
 // callbacks for progress / completion, then render whatever UI they want.

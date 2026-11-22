@@ -4,7 +4,8 @@
 //
 // Included from navbar.php, so it runs on every signed-in page: whichever page
 // the owner is sitting on keeps their sales data current. It emits nothing at
-// all unless this user has a sheet linked with auto-refresh on.
+// all unless a sheet is linked. Its rendered heartbeat starts only when the
+// link has auto-refresh enabled, and sync requests skip hidden browser tabs.
 //
 // The browser is the trigger, but the schedule is enforced server-side —
 // api/sheets_sync.php refuses to re-read the sheet within 5 minutes of the last

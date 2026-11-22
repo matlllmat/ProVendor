@@ -1,8 +1,9 @@
 <?php
 // api/delete_import.php
-// Deletes an import session and all its associated sales rows.
-// Input  (POST): { session_id: int }
-// Output (JSON): { success: true } or { error: "..." }
+// Legacy import-session deletion endpoint, retained unchanged.
+// POST: session_id. Its deleteImportSession() dependency is absent from the
+// current query layer; current history deletes snapshots through delete_version.php.
+// This route does not implement the current single-dataset/version workflow.
 
 require_once __DIR__ . '/../config/bootstrap.php';
 header('Content-Type: application/json');

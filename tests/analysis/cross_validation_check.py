@@ -1,18 +1,21 @@
-# python/cross_validation_check.py
+# tests/analysis/cross_validation_check.py
+# Offline research only. Requires synthetic_sales.csv beside this script; this historical input file
+# is not included. No dataset is generated or downloaded automatically.
 # One-off robustness check, run offline — NOT part of the running system.
 #
-# The system reports accuracy from a single holdout on the most recent 30 days.
+# Production uses a single tail holdout, chosen adaptively up to 30 usable rows.
+# This historical experiment instead fixes a 30-day holdout and reports MAPE.
 # That answers "how well does it predict the immediate future from everything we
 # know", which matches how the system is used. It does not reveal whether that
 # particular window happened to be easy or hard.
 #
-# This re-tests the same model across many historical windows using Prophet's
+# This re-tests its standalone fixed-seasonality model across windows using Prophet's
 # rolling-origin cross_validation, so the single-holdout figure can be compared
-# against the average across folds. `initial` is set to two years because the
-# history-length test showed that is the point at which accuracy stabilises —
-# shorter initial windows would handicap the early folds and understate the model.
+# against the average across folds. The initial training window is fixed at
+# two years for this experiment; this does not establish production accuracy
+# or reproduce the production model's event and adaptive-seasonality settings.
 #
-# Run:  python python/cross_validation_check.py
+# Run:  python tests/analysis/cross_validation_check.py
 
 import warnings, logging, math, os
 warnings.filterwarnings('ignore')
@@ -24,13 +27,14 @@ from prophet import Prophet
 from prophet.diagnostics import cross_validation
 
 CSV      = os.path.join(os.path.dirname(__file__), 'synthetic_sales.csv')
-INITIAL  = '730 days'   # 2 years — the plateau found by history_length_test.py
+INITIAL  = '730 days'   # Fixed initial training window for this experiment
 PERIOD   = '90 days'    # new fold every 3 months
-HORIZON  = '30 days'    # same forecast window the system uses
+HORIZON  = '30 days'    # Fixed cross-validation horizon for this experiment
 PRODUCTS = ['Lucky Me Pancit Canton', 'Cooking Oil 1L',
             'Bear Brand Powdered Milk 320g', 'Safeguard Soap 90g']
 
 def metrics(actual, pred):
+    """Return denominator-floored MAPE, MAE, and RMSE for aligned numeric arrays."""
     err = actual - pred
     return (float((abs(err) / pd.Series(actual).clip(lower=1).values).mean() * 100),
             float(abs(err).mean()),
@@ -47,7 +51,7 @@ for name in PRODUCTS:
     s = df[df['product'] == name][['date', 'quantity']].sort_values('date')
     s.columns = ['ds', 'y']; s['y'] = s['y'].astype(float)
 
-    # --- single holdout, exactly what the system reports ---
+    # Single fixed holdout; this experiment reports MAPE, not production WAPE.
     train, test = s[s['ds'] <= cut], s[s['ds'] > cut].head(30)
     m = Prophet(yearly_seasonality=True, weekly_seasonality=True, daily_seasonality=False)
     m.fit(train)

@@ -1,14 +1,22 @@
+"""Read-only Google Sheets routes registered on the main Flask application.
+
+Service-account credentials live at the project-root creds/service-account.json.
+PHP handles column mapping, sales validation, and persistence after these routes
+return the normalized grid. Browser activity triggers scheduled refresh requests.
+"""
+
 # python/sheets.py
 # Google Sheets reader for the linked-sheet import.
 #
 # Registered as a blueprint on the Flask ML server (python/app.py), so PHP talks
-# to it exactly like every other Python endpoint: POST http://localhost:5000/...
+# to POST /sheets/read through the shared Flask bridge. /sheets/account uses GET.
 #
 # The sheet is read with a SERVICE ACCOUNT (creds/service-account.json) rather
 # than an interactive OAuth consent flow — the owner shares their sheet with the
-# service account's email and ProVendor reads it server-side, including during
-# the 5-minute background refresh when no browser is open. Read-only scopes are
-# requested so a bug here can never write to somebody's spreadsheet.
+# service account's email and ProVendor reads it server-side. Refresh requests
+# are triggered by visible signed-in browser pages about every five minutes,
+# not by a scheduler running after all browser tabs close. Read-only scopes
+# restrict this client to reading spreadsheets and Drive metadata.
 #
 # Every failure comes back as {'ok': False, 'code': ..., 'error': ...} with a
 # stable machine code, so PHP/JS can render a specific, actionable message
@@ -35,7 +43,8 @@ SCOPES = [
     'https://www.googleapis.com/auth/drive.readonly',
 ]
 
-# Guard rail on how much we'll pull into memory and hand to PHP in one response.
+# Maximum cleaned data rows returned to PHP. The grid is fetched and cleaned
+# before this limit is checked; this is not a streaming read limit.
 MAX_ROWS = 50000
 
 # Matches the /spreadsheets/d/<id> segment of any Google Sheets URL, and also
@@ -46,6 +55,7 @@ _GID_IN_URL = re.compile(r'[#&?]gid=(\d+)')
 
 
 def _fail(code, error, status=200):
+    """Return the shared error JSON shape with the supplied HTTP status."""
     return jsonify({'ok': False, 'code': code, 'error': error}), status
 
 
@@ -85,10 +95,9 @@ def _cell_to_text(v):
     """
     Renders one unformatted cell as the plain text the PHP importer expects.
 
-    UNFORMATTED_VALUE hands back real Python types, not strings, so this is where
-    they become text — and the float branch matters: a quantity of 12 arrives as
-    12.0, and str() would make that "12.0", which the importer rejects for not
-    being a whole number.
+    UNFORMATTED_VALUE returns Python scalars rather than formatted display text.
+    Whole-valued floats become integer strings, while fractional values retain
+    their decimal representation for the PHP validators.
     """
     if v is None:
         return ''
@@ -97,8 +106,8 @@ def _cell_to_text(v):
     if isinstance(v, float):
         if v.is_integer():
             return str(int(v))
-        # Trim binary-float noise (0.30000000000000004 → 0.3) without touching
-        # any precision a real price would use.
+        # Round to ten decimal places to trim binary-float noise
+        # (0.30000000000000004 → 0.3).
         return repr(round(v, 10))
     if isinstance(v, int):
         return str(v)
@@ -109,13 +118,12 @@ def _clean_frame(values):
     """
     Turns raw get_all_values() output into (headers, rows) via pandas.
 
-    Google returns ragged rows and pads trailing blank ones, so this: trims the
-    header row, names unlabelled columns, drops rows that are entirely empty,
-    and pads/truncates every row to the header width.
+    Uses the first row as headers: trims names, labels blank/duplicate headings,
+    drops entirely empty data rows, and pads/truncates rows to the header width.
     """
     header = [_cell_to_text(h).strip() for h in values[0]]
 
-    # Trailing unnamed columns are Google's empty grid padding — drop them, but
+    # Drop trailing unnamed columns, even if data rows extend beyond them, but
     # keep any blank header that sits between two real ones (position matters
     # for mapping, so it gets a placeholder name instead).
     while header and header[-1] == '':
@@ -157,6 +165,12 @@ def _clean_frame(values):
 #            or: { ok: false, code, error }
 @sheets_bp.route('/sheets/read', methods=['POST'])
 def sheets_read():
+    """Read and normalize one service-account-shared worksheet.
+
+    Expects url and optional gid in JSON. Returns headers, string-valued rows,
+    worksheet metadata, and row count, or a stable error code. A cleaned sheet
+    over MAX_ROWS is rejected; the original spreadsheet is never modified.
+    """
     body = request.get_json(silent=True) or {}
 
     spreadsheet_id, gid = parse_sheet_url(body.get('url'))
@@ -190,17 +204,9 @@ def sheets_read():
 
         # Read the VALUES, not what the spreadsheet happens to be displaying.
         #
-        # gspread's default is FORMATTED_VALUE, which renders each cell the way
-        # the owner's screen would — so a column too narrow for its contents
-        # comes back as "#######", a quantity formatted with a thousands
-        # separator comes back as "1,234", and a price comes back as "₱25.00".
-        # All three are then rejected by the importer as unparseable.
-        #
-        # UNFORMATTED_VALUE returns the underlying number instead, immune to
-        # column width and display formatting. Dates still need to arrive as
-        # readable strings though — as raw values they'd be bare serial numbers
-        # (46235), indistinguishable from a quantity — so FORMATTED_STRING keeps
-        # them in the sheet's own date format for the format sniffer to read.
+        # UNFORMATTED_VALUE avoids currency and thousands-separator display text.
+        # Dates still need readable strings rather than numeric serial dates, so
+        # FORMATTED_STRING preserves the worksheet's date display for PHP sniffing.
         values = worksheet.get_all_values(
             value_render_option=ValueRenderOption.unformatted,
             date_time_render_option=DateTimeOption.formatted_string,
@@ -272,6 +278,7 @@ def sheets_read():
 # Output (JSON): { ok: true, email } | { ok: false, code, error }
 @sheets_bp.route('/sheets/account', methods=['GET'])
 def sheets_account():
+    """Return the configured service-account email or a missing-credentials error."""
     email = _service_account_email()
     if not email:
         return _fail('creds_missing',

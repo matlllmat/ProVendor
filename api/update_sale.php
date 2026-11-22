@@ -1,6 +1,7 @@
 <?php
 // api/update_sale.php
-// Updates the quantity_sold of a single sale record (inline edit from Import History).
+// Retained API for changing one sale row's quantity. The current editable import
+// preview posts its full payload to import.php rather than calling this route.
 // Only the owning user can edit their own sales records.
 
 require_once __DIR__ . '/../config/bootstrap.php';

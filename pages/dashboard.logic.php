@@ -1,7 +1,8 @@
 <?php
 // pages/dashboard.logic.php
 // Auth guard + data loading/aggregation for the Dashboard (post-login landing).
-// Pure read view over already-computed forecasts — no Flask calls, no writes.
+// Reads saved forecasts without a Flask call. Job-status lookup may mark a stale
+// job failed; the loader also consumes the once-per-login stock-notice flag.
 
 require_once __DIR__ . '/../config/bootstrap.php';
 

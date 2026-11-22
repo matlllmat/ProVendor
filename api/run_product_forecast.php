@@ -1,7 +1,8 @@
 <?php
 // api/run_product_forecast.php
-// AJAX bridge: receives product_id + days from the forecast modal,
-// calls Flask /forecast/product, and passes the JSON result back.
+// POST bridge to Flask /forecast/product: product_id, from_date, and to_date.
+// Returns forecast/history JSON and persists any event coefficients to the cache;
+// it does not save forecast rows or run restock optimization itself.
 
 require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/../includes/flask_client.php';

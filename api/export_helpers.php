@@ -1,6 +1,6 @@
 <?php
 // api/export_helpers.php
-// Shared CSV streaming for the data-export endpoints (export_data / export_version).
+// CSV cell escaping and streaming for sales, version, and restock exports.
 
 // Neutralizes CSV / spreadsheet formula injection. A cell whose text begins with
 // = + - @ (or tab/CR) is interpreted as a formula by Excel / Google Sheets, so a

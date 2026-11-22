@@ -1,12 +1,12 @@
 <?php
 // includes/batch_pricing_modal.php
-// "Batch edit" table for the forecast page: fill in cost price, selling price,
+// Shared "Batch edit" table for Dashboard and Forecast: cost price, selling price,
 // current stock, and perishability for the whole catalogue in one pass, instead
 // of opening each product's restock panel one at a time.
 //
 // Perishability (is it perishable, and what's the usual shelf-life range) is
-// declared HERE and only here — a real POS export has no expiry column, so
-// this is the sole source of that data, unlike price which is also import-fed.
+// edited through this UI and api/batch_update_products.php. The import pipeline
+// does not map shelf-life fields; prices can also be supplied by imported data.
 //
 // Self-contained: it loads its own data, so any authenticated page can include it
 // (the forecast page and the dashboard's Suggested Restock both do) without having

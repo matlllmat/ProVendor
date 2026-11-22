@@ -12,3 +12,8 @@ cli/worker.log
 
 # Local mail credentials
 config/mail.local.php
+
+# Generated Python bytecode and local virtual environments
+__pycache__/
+*.py[cod]
+python/.venv/

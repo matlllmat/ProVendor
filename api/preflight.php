@@ -1,19 +1,12 @@
 <?php
 // api/preflight.php
-// Pre-import scan. Parses the temp CSV, classifies every aggregated (product, date)
-// pair as new / overlap / invalid / noop, and returns the full row list so the UI
-// can render an editable preview table. The user can tweak qty/date before commit;
-// import.php re-validates whatever rows the client sends back.
-//
-// Response shape:
-//   {
-//     date_format: {...},
-//     csv_rows:    total raw rows in the file,
-//     summary:     { new, overlap, invalid, noop, total_aggregated },
-//     rows:        [ { rowNum, product, date, qty, sku, category,
-//                      cost, price, status, existing_qty?, reason?, raw_date?,
-//                      raw_qty?, agg_count }, ... ]
-//   }
+// Parses the session CSV into an editable preview, aggregating valid product/day
+// pairs and retaining invalid rows with their original values and issue metadata.
+// Under the replacement model, valid rows are classified as new; overlap/noop
+// counts remain zero for compatibility with the preview response shape.
+// POST: mapping (JSON), date_format (optional). No sales are committed here.
+// Returns rows, summary, date_format, csv_rows, repair counts, replacement impact,
+// and any version that the next import would evict from retained history.
 
 require_once __DIR__ . '/../config/bootstrap.php';
 require_once __DIR__ . '/import_helpers.php';

@@ -1,7 +1,8 @@
 <?php
 // pages/landing.view.php
-// Presentation only — renders the store setup wizard (CSV import).
-// All logic is handled by landing.logic.php.
+// Initial store setup: file/Google Sheets selection, mapping, editable preview,
+// and starting a background catalogue forecast. landing.logic.php loads account
+// state; the embedded JavaScript calls the import and forecast-job APIs.
 
 require_once __DIR__ . '/landing.logic.php';
 require_once __DIR__ . '/../api/import_helpers.php';
@@ -424,7 +425,7 @@ function setFileSelected(name) {
     btn.style.cursor  = 'pointer';
 }
 
-// ── Detect columns (Step 2 → Step 3) ─────────────────────────────────────────
+// ── Detect columns (upload step → mapping/review step) ──────────────────────
 async function detectColumns() {
     const file = droppedFile || document.getElementById('csv-file').files[0];
     if (!file) return;
@@ -467,7 +468,7 @@ async function detectColumns() {
     }
 }
 
-// ── Column mapping (Step 3) ───────────────────────────────────────────────────
+// ── Column mapping (step 2) ────────────────────────────────────────────────
 var COL_FIELDS = [
     { key: 'date',        label: 'Date',               required: true  },
     { key: 'product',     label: 'Product (Primary)',   required: true  },
@@ -488,7 +489,7 @@ var droppedFile    = null; // holds File from drag-and-drop (file input can't re
 
 var IMPORT_BTN_HTML = 'Confirm &amp; Import Data <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>';
 
-// Populates Step 3 from detect.php response — builds a live column table
+// Populates the mapping step from detect.php response — builds a live column table
 function populateMappingUI(data) {
     colHeaders     = data.headers;
     colSample      = data.sample  || [];
@@ -703,7 +704,7 @@ function clearPreflight() {
     if (btn) { btn.innerHTML = IMPORT_BTN_HTML; btn.disabled = false; btn.style.opacity = '1'; }
 }
 
-// ── Submit import (Step 3 confirm) ────────────────────────────────────────────
+// ── Check preview, then commit the mapping/review step ─────────────────────
 async function submitImport() {
     if (preflightDone) {
         ImportPreview.confirmUnresolved(function () { doImport(mappingCache); });

@@ -1,7 +1,8 @@
 <?php
 // pages/dashboard.view.php
 // Post-login landing: restock command center + store overview.
-// Read-only view over already-computed forecasts (see dashboard.logic.php).
+// Renders saved forecasts and exposes batch-edit, export, and re-forecast actions.
+// Initial data loading lives in dashboard.logic.php; page interactions call APIs.
 
 require_once __DIR__ . '/dashboard.logic.php';
 

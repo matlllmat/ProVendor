@@ -1,8 +1,9 @@
 <?php
 // api/catalogue_products.php
-// Returns the session user's full product catalogue (id, name, cost, price) as
-// JSON. Used by the post-import auto-forecast on the landing page, which needs
-// the product list to forecast each one.
+// Returns the authenticated user's stored catalogue as {products: [...]}.
+// Each row exposes id, name, cost, price, and an optional horizon override.
+// This compatibility endpoint includes every product returned by getProducts();
+// catalogue-wide background runs are started through start_forecast_job.php.
 
 require_once __DIR__ . '/../config/bootstrap.php';
 header('Content-Type: application/json');

@@ -1,10 +1,12 @@
-# python/compare_horizons.py
+# tests/analysis/compare_horizons.py
+# Offline research only. The hard-coded USER_ID and PRODUCTS must match a disposable research dataset.
+# Calls the local evaluation endpoint; it does not read a CSV directly.
 # One-off analysis script: re-runs the backtest endpoint for every product at
 # multiple holdout horizons (7 / 30 / 60 days) and prints a comparison table.
-# Used to empirically see how holdout length affects WAPE/MAE — the
-# rationale for picking 30 days as the production default.
+# Use it to inspect how holdout length affects WAPE/MAE. Production uses
+# an adaptive default holdout with a 30-row upper bound.
 #
-# Run:  python python/compare_horizons.py
+# Run:  python tests/analysis/compare_horizons.py
 # Prereqs: Flask running on localhost:5000, synthetic data imported.
 
 import json
@@ -28,6 +30,7 @@ HORIZONS = [7, 30, 60]
 
 
 def evaluate(product_id, horizon):
+    """Call the local evaluation route; return decoded metrics or an error dictionary."""
     body = json.dumps({
         'user_id': USER_ID,
         'product_id': product_id,
@@ -48,6 +51,7 @@ def evaluate(product_id, horizon):
 
 
 def main():
+    """Print per-product metrics and unweighted averages for the requested horizons."""
     print(f'\nComparing backtest horizons (7 / 30 / 60 days) across {len(PRODUCTS)} products')
     print(f'Each row = one product. Numbers = WAPE% | MAE units\n')
 

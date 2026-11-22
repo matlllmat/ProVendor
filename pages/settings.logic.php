@@ -1,6 +1,7 @@
 <?php
 // pages/settings.logic.php
-// Auth guard and data loading for the Settings page (forecast horizon).
+// Retained loader for the former standalone forecast-settings page. Its view now
+// redirects to Settings > Forecast Range, whose active loader is import.logic.php.
 
 require_once __DIR__ . '/../config/bootstrap.php';
 

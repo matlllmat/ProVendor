@@ -1,6 +1,7 @@
 <?php
 // pages/forecast.view.php
-// Presentation only — demand chart + product list.
+// Demand chart, product list, and client-side forecast/restock interactions.
+// Initial PHP data loading lives in forecast.logic.php.
 
 require_once __DIR__ . '/forecast.logic.php';
 

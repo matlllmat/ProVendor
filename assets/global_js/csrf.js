@@ -1,6 +1,6 @@
 // assets/global_js/csrf.js
-// (1) Reads the CSRF token from <meta name="csrf-token"> and attaches it as the
-//     X-CSRF-Token header to every same-origin fetch() call.
+// (1) Reads the CSRF token from <meta name="csrf-token"> and wraps fetch() to
+//     attach X-CSRF-Token when the URL passes the prefix filter below.
 // (2) Exposes pvLogout() — a POST-based logout used by the navbar + landing page.
 //     Logout has to be POST (not a GET link) so CSRF protection actually applies.
 (function () {
@@ -13,9 +13,9 @@
     window.fetch = function (input, init) {
         init = init || {};
 
-        // Skip absolute URLs that point to a different origin so we never
-        // leak the token cross-origin. Relative URLs (the common case) and
-        // absolute same-origin URLs both fall through to the token-add path.
+        // Skip absolute HTTP(S) URLs without the current-origin text prefix.
+        // Relative and other URL forms pass through; this is a string-prefix
+        // check, not a parsed URL-origin comparison.
         var url = (typeof input === 'string') ? input : (input && input.url) || '';
         if (/^https?:\/\//i.test(url) && url.indexOf(window.location.origin) !== 0) {
             return origFetch(input, init);

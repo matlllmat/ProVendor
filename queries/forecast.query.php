@@ -1,6 +1,7 @@
 <?php
 // queries/forecast.query.php
-// DB queries for the forecast page.
+// Product planning, saved forecasts, accuracy caches, demand calendars, and
+// forecast-coverage queries shared by pages, APIs, and the background worker.
 
 // Returns a list of distinct category names for this user.
 function getCategories(PDO $pdo, int $userId): array
@@ -555,7 +556,7 @@ function getDemandCalendarData(PDO $pdo, int $userId, ?int $productId = null, st
 //                   re-save a forecast with the same dates, so this doesn't move
 //   required_end  — the last day the window should cover (today + horizon - 1)
 //   covered       — products already reaching required_end
-//   behind        — products whose window stops short (includes never-forecast)
+//   behind        — previously forecast products whose saved window stops short
 //   never         — products with no saved forecast at all
 //   products      — [product_id => ['name','last_date'|null]] for the behind ones
 function getForecastCoverage(PDO $pdo, int $userId, int $horizonDays): array

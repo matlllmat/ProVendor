@@ -1,4 +1,8 @@
 <?php
+// includes/mailer.php
+// PHPMailer factory shared by signup OTP and password-reset mail.
+// SMTP_* environment variables override the optional ignored mail.local.php file.
+// sendSignupCode() sends a plaintext message and lets transport errors reach the caller.
 use PHPMailer\PHPMailer\PHPMailer;
 
 require_once __DIR__ . '/../vendor/autoload.php';

@@ -2,9 +2,8 @@
 // includes/flask_client.php
 // Calls the Python server running on this machine.
 //
-// Uses PHP's built-in HTTP streams instead of curl: curl depends on DLLs that can
-// fail to load under Apache after a PHP update, which took down every feature
-// that talks to Python. 127.0.0.1 skips Windows' slow failed IPv6 attempt.
+// Uses PHP HTTP streams rather than the curl extension. The explicit IPv4
+// loopback address avoids localhost resolving to an unavailable IPv6 listener.
 
 const FLASK_BASE_URL = 'http://127.0.0.1:5000';
 

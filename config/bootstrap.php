@@ -1,25 +1,21 @@
 <?php
 // config/bootstrap.php
 // Loaded at the top of every entry point. Sets BASE_URL, starts the session,
-// generates the per-session CSRF token, and verifies it on every non-GET request.
-// Idempotent: safe to require more than once in the same request.
+// generates a session CSRF token, and verifies it except on GET/HEAD/OPTIONS.
+// Load with require_once because verify_csrf() is declared in this file.
 
 if (!defined('BASE_URL')) {
     define('BASE_URL', '/ProVendor');
 }
 
-// Pin the app clock to the store's timezone. Without this PHP falls back to its
-// ini default (Europe/Berlin on this XAMPP build), which put date() up to a full
-// day behind the machine and MySQL — silently shifting forecast window starts,
-// the "days ahead" figures and every "today" comparison, while browser-side dates
-// stayed correct. Everything date-based depends on this being right.
+// PHP date helpers use the application's Asia/Manila timezone. The CLI forecast
+// worker sets the same timezone separately; this does not configure MySQL time.
 date_default_timezone_set('Asia/Manila');
 
 // ── Feature flag: forecast-accuracy reporting ────────────────────────────────
-// Hides the Reports page (nav item + the page itself), the Dashboard's accuracy
-// KPI tile, and the per-product "Accuracy" tab on the forecast chart.
-// Temporarily off while the accuracy work is finished; flip to true to restore
-// all three at once — no other edits needed.
+// Enables the Settings Reports tab, its legacy redirect, and dashboard accuracy
+// output. The Forecast page separately disables its per-product accuracy panel;
+// this flag does not override that page-specific setting.
 if (!defined('SHOW_ACCURACY_FEATURES')) {
     define('SHOW_ACCURACY_FEATURES', true);
 }
@@ -34,8 +30,8 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-// Reject any state-changing request whose token doesn't match the session's.
-// GET / HEAD / OPTIONS are considered side-effect-free and skipped.
+// Validate the session token for methods other than GET / HEAD / OPTIONS.
+// Those three methods bypass verification regardless of endpoint side effects.
 function verify_csrf(): void
 {
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';

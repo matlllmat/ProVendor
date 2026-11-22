@@ -20,7 +20,7 @@ function createForecastJob(PDO $pdo, int $userId, int $horizonDays, int $total):
     return (int) $pdo->lastInsertId();
 }
 
-// The user's most recent job, or null. Also flips a stalled "running" row to
+// The user's most recent job, or null. Also flips a stalled queued/running row to
 // failed so the UI stops showing a phantom in-progress job.
 function getLatestForecastJob(PDO $pdo, int $userId): ?array
 {
@@ -58,7 +58,7 @@ function markForecastJobRunning(PDO $pdo, int $jobId): void
     $pdo->prepare('UPDATE forecast_jobs SET status = "running" WHERE id = ?')->execute([$jobId]);
 }
 
-// Called after each product so the pill can show live progress. Touching
+// Called before and after each product so the pill can show progress. Touching
 // updated_at here is also the worker's heartbeat for the staleness check above.
 function updateForecastJobProgress(PDO $pdo, int $jobId, int $done, int $failed, ?string $currentProduct): void
 {

@@ -1,5 +1,5 @@
 /* pages/css/chart_modal.css
-   Shared styles for the unified ChartModal used by forecast and reports pages. */
+   ChartModal styles for inline forecasts and its retained standalone overlay API. */
 
 /* ── Standalone modal card (used by reports) ── */
 .cm-card {

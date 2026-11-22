@@ -1,7 +1,9 @@
 <?php
 // api/export_version.php
 // Streams one saved dataset version (an import snapshot) as a CSV download —
-// i.e. the data as it was for that upload. GET request (download link), no CSRF.
+// Quantities/dates come from the snapshot; saved prices are used when available,
+// while product name, SKU, and categories come from current product metadata.
+// GET request (download link), no CSRF.
 // ?version_id=<id>
 
 require_once __DIR__ . '/../config/bootstrap.php';

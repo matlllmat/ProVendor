@@ -1,6 +1,7 @@
 <?php
 // pages/import.logic.php
-// Auth guard and data loading for the Import Data + Profile page.
+// Auth guard and initial data for Settings: profile, sales/version history,
+// forecast settings, linked-sheet status, and optional accuracy/backtest reports.
 
 require_once __DIR__ . '/../config/bootstrap.php';
 

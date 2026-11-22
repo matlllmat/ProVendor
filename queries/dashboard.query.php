@@ -1,9 +1,8 @@
 <?php
 // queries/dashboard.query.php
-// Data for the Dashboard page. Reuses the tested forecast queries and merges each
-// product with its current forecast summary into one "restock overview" row.
-// The SQL itself lives in forecast.query.php — this file only orchestrates the
-// join in PHP and derives a couple of fields, so there's no duplicated query.
+// Dashboard read queries and derived restock totals. Reuses forecast.query.php
+// for product/forecast summaries and runs its own history-day and per-day series
+// queries. Restock rows are prorated to the portion of demand that remains ahead.
 
 require_once __DIR__ . '/forecast.query.php';
 

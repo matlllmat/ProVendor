@@ -89,7 +89,7 @@ if ($extension === 'xlsx') {
 $_SESSION['temp_csv_row_offset']    = $rowOffset;
 $_SESSION['temp_csv_workbook_note'] = $workbookNote;
 
-// Excel on Windows writes CSV as ANSI (Windows-1252) by default, not UTF-8.
+// Some Windows spreadsheet exports use Windows-1252 instead of UTF-8.
 // Those bytes are invalid UTF-8, and json_encode() returns false on invalid
 // UTF-8 — so every response below would be an empty body and the wizard would
 // die with no error message at all. Normalize the file once, here: preflight

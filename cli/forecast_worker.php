@@ -71,6 +71,8 @@ markForecastJobRunning($pdo, $jobId);
 
 try {
     // ── Products to forecast ─────────────────────────────────────────────────
+    // Select all stored user products, including inactive entries; the Forecast
+    // page's active-catalogue filter is separate from this worker query.
     $stmt = $pdo->prepare(
         'SELECT id, name, cost_price, selling_price, forecast_horizon_days,
                 is_perishable, shelf_life_min_days

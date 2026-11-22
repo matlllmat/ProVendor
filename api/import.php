@@ -56,7 +56,7 @@ try {
 
     // Trim first, then treat empty as NULL. Checking `!== ''` before trimming
     // let a whitespace-only cell through as '', which is not NULL and so
-    // permanently defeats upsertProduct's "only fill when currently NULL" rule.
+    // prevents a later nonempty value from filling an optional text field.
     $optText = function ($v): ?string {
         if ($v === null) return null;
         $v = trim((string) $v);

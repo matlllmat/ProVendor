@@ -4,12 +4,12 @@
 // result on products.accuracy_*, and returns the cached values to the caller.
 //
 // Behaviour:
-//   - If a fresh cached value exists, returns it immediately (no Flask call).
-//   - If cache is empty OR ?refresh=1, calls Flask /forecast/product/evaluate,
+//   - If a cached accuracy value exists, returns it without an age check.
+//   - If cache is empty OR POST refresh=1, calls Flask /forecast/product/evaluate,
 //     persists the result, and returns it.
 //
 // Input:  POST product_id (int), optional refresh=1
-// Output: { accuracy_pct, mae, horizon_days, residual_rho, computed_at }
+// Output: { cached, accuracy_pct, wape, mae, horizon_days, residual_rho, computed_at }
 //      OR { error: string, available_days?: int }
 
 require_once __DIR__ . '/../config/bootstrap.php';

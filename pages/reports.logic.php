@@ -1,6 +1,7 @@
 <?php
 // pages/reports.logic.php
-// Auth guard and data loading for the Reports (forecast accuracy) page.
+// Retained loader for the former standalone Reports page. reports.view.php now
+// redirects to the Reports tab; active report loading lives in import.logic.php.
 
 require_once __DIR__ . '/../config/bootstrap.php';
 
@@ -9,9 +10,7 @@ if (!isset($_SESSION['user_id'])) {
     exit;
 }
 
-// Accuracy reporting is hidden (see SHOW_ACCURACY_FEATURES in config/bootstrap.php).
-// Guard the page itself, not just the nav link, so a stale tab or typed URL can't
-// reach it either.
+// Respect SHOW_ACCURACY_FEATURES if this retained loader is included directly.
 if (!SHOW_ACCURACY_FEATURES) {
     header('Location: ' . BASE_URL . '/pages/dashboard.view.php');
     exit;

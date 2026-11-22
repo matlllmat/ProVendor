@@ -1,11 +1,11 @@
 // pages/js/chart_modal.js
-// Unified forecast/reports chart modal.
+// Forecast chart renderer with inline rendering and retained standalone overlay APIs.
 // Requires chart.shared.js (YEAR_COLORS, groupByYearNorm, buildForecastStartAnnotation,
 //   buildChartAnnotations, tsToDateStr, hexToRgba) loaded before this file.
 // Requires Chart.js + chartjs-adapter-date-fns + chartjs-plugin-zoom + chartjs-plugin-annotation.
 //
 // Public API:
-//   ChartModal.open(cfg)           — standalone overlay (reports page)
+//   ChartModal.open(cfg)           — standalone overlay for callers that supply a config
 //   ChartModal.openLoading(l, t)   — open overlay with spinner, then call showResults
 //   ChartModal.showResults(cfg)    — fill results into already-open overlay
 //   ChartModal.close()             — close overlay

@@ -1,4 +1,9 @@
 <?php
+// includes/signup_verification.php
+// Session-held signup details and hashed OTP verification; only successful code
+// verification creates an account. Codes last 10 minutes with five guesses.
+// Email/IP send reservations are stored atomically in signup_otp_limits, surviving
+// session changes. The injectable sender/clock support isolated tests without mail.
 require_once __DIR__ . '/../queries/user.query.php';
 require_once __DIR__ . '/mailer.php';
 

@@ -1,5 +1,6 @@
 // pages/js/chart.shared.js
-// Utilities shared by forecast.view.php and reports.view.php.
+// Shared chart utilities loaded by forecast.view.php and used by ChartModal.
+// reports.view.php is now a redirect rather than a chart-rendering page.
 // Requires CHART_EVENTS and EVENT_COLOR to be defined before any function here is called.
 
 const YEAR_COLORS = ['#1A6933', '#3B6EA5', '#8B6B14', '#1A5F7A', '#7B3F8C', '#B94040'];

@@ -5,7 +5,9 @@
 
 // Returns the product id.
 // Inserts if the product doesn't exist yet.
-// If it does exist, updates any fields that are currently NULL but now have a value.
+// Existing SKU fills when missing or explicitly corrected. Incoming categories
+// replace existing categories when nonempty. Latest imported prices refresh orig_*;
+// effective prices preserve prior manual edits unless the review explicitly corrected them.
 // $corrected flags values the owner typed in the review step; those always apply.
 function upsertProduct(PDO $pdo, int $userId, string $name, ?string $sku, array $categories, ?float $cost, ?float $price, array $corrected = []): int
 {
@@ -131,7 +133,8 @@ function deactivateAbsentProducts(PDO $pdo, int $userId, array $keepIds): array
 }
 
 // Returns a set of "product_id|sale_date" keys already in the DB for this user.
-// Used to skip duplicate rows when importing a new CSV.
+// Retained lookup helper; current CSV imports replace the dataset rather than
+// skipping pairs already stored.
 function getExistingSalesPairs(PDO $pdo, int $userId): array
 {
     $stmt = $pdo->prepare(
@@ -149,8 +152,8 @@ function getExistingSalesPairs(PDO $pdo, int $userId): array
     return $pairs;
 }
 
-// Same shape as getExistingSalesByName but returns sale id + qty per pair so
-// import.php can issue UPDATEs in replace mode without a second lookup.
+// Returns sale id + quantity by normalized product/date key for linked-sheet
+// synchronization; the current CSV importer does not use overlap replacement.
 function getExistingSalesWithIdsByName(PDO $pdo, int $userId): array
 {
     $stmt = $pdo->prepare(
@@ -171,8 +174,8 @@ function getExistingSalesWithIdsByName(PDO $pdo, int $userId): array
 }
 
 // Returns map of "<product_name>|<sale_date>" → quantity_sold for the user's
-// current sales. Keyed by name (not product_id) so the preflight UI can compare
-// against new products that don't exist in the DB yet.
+// current sales. Retained lookup helper; replacement preflight no longer compares
+// incoming records with existing pairs.
 function getExistingSalesByName(PDO $pdo, int $userId): array
 {
     $stmt = $pdo->prepare(
@@ -189,7 +192,8 @@ function getExistingSalesByName(PDO $pdo, int $userId): array
     return $out;
 }
 
-// Counts existing sales records within a date range for overlap detection.
+// Counts the user's sales records in an inclusive date range. Retained utility;
+// current CSV import uses whole-dataset replacement rather than overlap detection.
 function countExistingSalesInRange(PDO $pdo, int $userId, string $dateFrom, string $dateTo): int
 {
     $stmt = $pdo->prepare(
@@ -201,7 +205,8 @@ function countExistingSalesInRange(PDO $pdo, int $userId, string $dateFrom, stri
     return (int) $stmt->fetchColumn();
 }
 
-// Same as getExistingSalesPairs but maps pairKey → sale_id (used for replace-overlap mode).
+// Retained product/date lookup mapping each pair key to its sale id; current
+// CSV import no longer has a replace-overlap mode.
 function getExistingSalesPairsWithIds(PDO $pdo, int $userId): array
 {
     $stmt = $pdo->prepare(

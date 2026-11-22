@@ -234,14 +234,14 @@ CREATE TABLE IF NOT EXISTS `forecasts` (
     `optimal_total`         INT           DEFAULT NULL,
     `est_profit`            DECIMAL(12,2) DEFAULT NULL,
     -- AR(1) variance correction inputs/outputs captured at save time so the
-    -- reports page can show the same Newsvendor disclosure as the live modal.
+    -- forecast renderer can show the same Newsvendor disclosure after reload.
     -- rho_used: lag-1 residual autocorrelation passed into /optimize.
     -- std_inflation_factor: how much σ was widened (1.0 = no correction).
     `rho_used`              DECIMAL(6,4)  DEFAULT NULL,
     `std_inflation_factor`  DECIMAL(6,4)  DEFAULT NULL,
     -- Per-day Prophet component breakdown (trend, weekly, yearly, events).
     -- Populated at save time from the Flask response; used by the "Why this
-    -- forecast?" panel in the Reports page detail modal.
+    -- forecast?" panel in the inline forecast renderer.
     `components`            JSON          DEFAULT NULL,
     `generated_at`          TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (`id`),

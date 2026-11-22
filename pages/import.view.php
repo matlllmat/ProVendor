@@ -1,6 +1,7 @@
 <?php
 // pages/import.view.php
-// Import Data + Profile page — two tabs in one place.
+// Settings UI: My Profile, Sales Data, Forecast Range, and optional Reports.
+// Renders initial data from import.logic.php and performs updates through APIs.
 
 require_once __DIR__ . '/import.logic.php';
 require_once __DIR__ . '/../api/import_helpers.php';
@@ -1003,7 +1004,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
         </div>
 
-        <!-- ── Per-Product Accuracy (kept for the weighted overall number; not shown — only the header card above is) ──── -->
+        <!-- Per-product accuracy markup is guarded by if (false); only the summary is shown. -->
         <div class="breakdown-panel" id="accuracy-breakdown-panel" style="display:none">
             <div class="breakdown-head">
                 <div>
@@ -1383,7 +1384,7 @@ async function submitDeleteData() {
 
 
 // ══════════════════════════════════════════════════════════════════════════════
-// IMPORT WIZARD (unchanged)
+// FILE/SHEET IMPORT WIZARD
 // ══════════════════════════════════════════════════════════════════════════════
 
 // "Replace Sales Data" menu: manual upload or Google Sheets.

@@ -1,6 +1,7 @@
 <?php
 // pages/login.view.php
-// Presentation only — renders the login/signup and password reset pages.
+// Account-access forms and tab controls. Server POST handling is in login.logic.php;
+// same-page signup OTP requests are handled by assets/page_js/signup.js.
 
 require_once __DIR__ . '/login.logic.php';
 

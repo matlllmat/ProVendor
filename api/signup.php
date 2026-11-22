@@ -1,4 +1,8 @@
 <?php
+// api/signup.php
+// POST-only JSON bridge for signup, verify_signup, resend_signup, and cancel_signup.
+// Delegates pending-account state and OTP checks to signup_verification.php.
+// A user account/session is created only after successful code verification.
 require_once __DIR__ . '/../config/bootstrap.php';
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
