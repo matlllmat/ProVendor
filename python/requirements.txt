@@ -1,19 +1,21 @@
-flask - Flask, request, jsonify
-pandas as pd
-pymysql
-logging
-math
-calendar as cal_lib
-prophet - Prophet
-prophet.utilities - regressor_coefficients
-scipy.stats - norm
-datetime - date as date_cls
-
-DB - pymysql.cursors.DictCursor as cursorclass
-
-sheets.py (Google Sheets import)
-flask - Blueprint
-gspread                       (pip install gspread — pulls in google-auth)
-os, re, json
-pandas as pd 
-openpyxl, defusedxml           (pip install openpyxl defusedxml — reads .xlsx uploads)
+# Compatible requirement ranges for ProVendor (Ubuntu 24.04 / Python 3.12+)
+Flask>=3.1,<4
+Werkzeug>=3.1,<4
+Jinja2>=3.1,<4
+gunicorn>=22.0,<25
+pandas>=2.2,<4
+numpy>=1.26,<3
+scipy>=1.12,<2
+PyMySQL>=1.1,<2
+cryptography>=42.0,<52
+prophet>=1.1.5,<2
+cmdstanpy>=1.2,<2
+stanio>=0.5,<1
+holidays>=0.40,<1
+tzdata>=2024.1
+gspread>=6.0,<7
+google-auth>=2.25,<3
+google-auth-oauthlib>=1.2,<2
+requests>=2.31,<3
+openpyxl>=3.1,<4
+defusedxml>=0.7,<1
