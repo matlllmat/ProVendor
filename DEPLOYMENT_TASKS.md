@@ -51,7 +51,7 @@ Put this file in the project root. It is the single source of truth for the depl
 - **Security gaps:** no web-root protection for config/includes/cli/python/creds/tests/docs/uploads/queries/.git; `tests/*.php` can be hit over HTTP; session cookies lack Secure/HttpOnly/SameSite; Flask debug is on.
 - **Already verified:** 0 case-sensitivity mismatches in PHP includes.
 - **Config file convention:** one file outside the web root, `/etc/provendor/env`, `KEY=VALUE` lines (path overridable with `PROVENDOR_ENV_FILE`). PHP (web **and** CLI worker) and Python all read it. Do not rely on `getenv()` alone because PHP-FPM clears the environment.
-- **Config keys:** `DB_HOST, DB_NAME, DB_USER, DB_PASS, APP_BASE_URL, FLASK_BASE_URL, PHP_CLI_BIN, PYTHON_BIN, APP_FORCE_HTTPS, GOOGLE_CREDS_PATH, FLASK_DEBUG, SMTP_*`.
+- **Config keys:** `DB_HOST, DB_NAME, DB_USER, DB_PASS, APP_BASE_URL, APP_PUBLIC_URL, FLASK_BASE_URL, PHP_CLI_BIN, PYTHON_BIN, APP_FORCE_HTTPS, GOOGLE_CREDS_PATH, FLASK_DEBUG, SMTP_*`.
 
 ---
 
@@ -82,10 +82,21 @@ Put this file in the project root. It is the single source of truth for the depl
 - **Do:** `BASE_URL` from `APP_BASE_URL` (default `/ProVendor` locally; an empty string must be valid for a root domain, so use "is set" not "is truthy"). `FLASK_BASE_URL` from env with default `http://127.0.0.1:5000`. **Grep PHP, JS, CSS and HTML for `/ProVendor`** (also `fetch(` and `href=` building paths) and replace hardcoded occurrences with `BASE_URL` or a value injected into the page for JS. Report the list.
 - **Done when:** no hardcoded `/ProVendor` remains outside defaults, and the app works locally under `/ProVendor`.
 
+### [x] 1.3b Base URL follow-up checks (search first, fix only what is broken, minimal edits; log results under Decisions & Notes)
+- **a)** Grep all PHP (including `includes/mailer.php` and any email templates) for `"http://"`, `"https://"`, `"localhost"`, `"HTTP_HOST"`, `"SERVER_NAME"`, `"REQUEST_SCHEME"`. Check how absolute links in OTP and password-reset emails are built. They must use an absolute URL from a new config key `APP_PUBLIC_URL` (for example `https://yourname.duckdns.org`), defaulting to current local behavior. Add `APP_PUBLIC_URL` to the config key list in section 1 and to `deploy/env.example` when that exists.
+- **b)** Grep for `header('Location: ' . BASE_URL)` cases where the target is `BASE_URL` alone or ends without a path. With an empty `BASE_URL` these must still redirect to `'/'`. Fix them.
+- **c)** Grep all JS (including inline JS in `.php` views) for `"|| '/ProVendor'"` and any fallback that treats an empty base path as falsy.
+- **d)** Confirm every include of `config/env.php` uses `require_once` so `pv_env()` is never declared twice. Also test that one value containing `#` `=` `$` and a double quote (for example `pa#ss=word"x`) is read identically by `config/env.php` and `python/config_loader.py` when written in double quotes; report any difference.
+
 ### [x] 1.4 Session cookie security
 - **File:** `config/bootstrap.php`.
 - **Do:** before `session_start()`: `session_set_cookie_params(['httponly'=>true,'samesite'=>'Lax','secure'=>$isHttps])` plus `session.use_strict_mode=1`. `$isHttps` is true if `$_SERVER['HTTPS']` is on, or `X-Forwarded-Proto` is `https`, or `APP_FORCE_HTTPS=1`.
 - **Done when:** login still works over plain HTTP locally; cookie flags are correct when HTTPS is simulated.
+
+### [x] 1.4b Session follow-up
+- Call `session_regenerate_id(true)` after a successful login and after signup verification that logs the user in. Show where; add if missing.
+- Logout must destroy the session and expire the session cookie using the same cookie parameters (`path`, `domain`, `secure`, `httponly`, `samesite`).
+- Do not change session lifetime unless clearly broken; note anything odd under Decisions & Notes.
 
 ### [ ] 1.5 Background forecast launcher
 - **File:** `api/start_forecast_job.php`.
@@ -189,6 +200,8 @@ Exact numbered commands for a fresh Ubuntu 24.04 arm64 VM: apt packages (php-fpm
 ## 8. DECISIONS & NOTES (append, newest at bottom)
 
 - 2026-12-07: Prior prompt had no (a)-(d) Task 1.3 follow-up list; Task 1.3 save point (`b011b02`) was already clean and committed on `deploy-prep`.
+- 2026-12-07 (1.3b): (a) OTP & password-reset emails send 6-digit codes, no absolute links in `includes/mailer.php` or email templates; added `APP_PUBLIC_URL` to section 1 config keys (will also go in `deploy/env.example`). (b) All `header('Location: ' . BASE_URL . ...)` calls already append a `/...` path; none redirect to bare `BASE_URL`. (c) 0 `|| '/ProVendor'` fallbacks found. (d) All 4 `config/env.php` includes use `require_once`; `"pa#ss=word$x\"y"` reads identically in PHP and Python.
+- 2026-12-07 (1.4b): `session_regenerate_id(true)` already present in `pages/login.logic.php:57` and `includes/signup_verification.php:115`. Updated `api/logout.php:14-21` to pass `samesite` in `setcookie()` options array. No custom session lifetime overrides found (defaults to `0` browser session).
 
 ## 9. STATUS LOG (append, newest at bottom)
 
@@ -199,3 +212,5 @@ Format: `YYYY-MM-DD | task | what changed | files | verified how | open issues`
 - 2026-12-06 | 1.2 | Added pv_env() Python config loader, updated app.py DB dict (+08:00 init_command) and sheets.py CREDS_PATH; xlsx_to_csv.py needs no config. | python/config_loader.py, python/app.py, python/sheets.py, DEPLOYMENT_TASKS.md | Verified PyMySQL +08:00 tz, temp env override, and Flask /health startup with no env file. | none
 - 2026-12-06 | 1.3 | Read BASE_URL from APP_BASE_URL (allows empty root) and FLASK_BASE_URL from env; grepped PHP/JS/CSS/HTML for /ProVendor and hardcoded paths (already centralized via BASE_URL and meta[data-base]). Changed: config/bootstrap.php (1), includes/flask_client.php (1). | config/bootstrap.php, includes/flask_client.php, DEPLOYMENT_TASKS.md | Tested APP_BASE_URL='/ProVendor' and '' (login, redirect, API, logout, navbar links) and php -l. | tests/signup_verification.php still defines BASE_URL='/ProVendor' (handled in 1.9)
 - 2026-12-07 | 1.4 | Enabled session.use_strict_mode=1 and session_set_cookie_params (HttpOnly, SameSite=Lax, Secure on HTTPS/X-Forwarded-Proto/APP_FORCE_HTTPS=1). | config/bootstrap.php, DEPLOYMENT_TASKS.md | Verified Set-Cookie header over local HTTP (HttpOnly; SameSite=Lax) and simulated HTTPS via X-Forwarded-Proto (secure; HttpOnly; SameSite=Lax) + php -l. | none
+- 2026-12-07 | 1.3b | Verified email links (none; code-only), Location redirects, JS fallbacks, require_once on env.php, and special-char parsing (# = $ "); added APP_PUBLIC_URL to config keys. | DEPLOYMENT_TASKS.md | Grep checks + CLI parity test for pa#ss=word$x"y in PHP and Python. | none
+- 2026-12-07 | 1.4b | Confirmed session_regenerate_id(true) on login/signup; updated logout cookie expiration in api/logout.php to include samesite via options array. | api/logout.php, DEPLOYMENT_TASKS.md | Tested login/logout cookie flags in both APP_BASE_URL='/ProVendor' and '' over HTTP and simulated HTTPS + php -l. | none
