@@ -1,10 +1,12 @@
 <?php
 // config/db.php
 // PDO connection — included by any page that needs DB access.
-$host = 'localhost';
-$db = 'provendor';
-$user = 'root';
-$pass = '';
+require_once __DIR__ . '/env.php';
+
+$host = (string) pv_env('DB_HOST', 'localhost');
+$db = (string) pv_env('DB_NAME', 'provendor');
+$user = (string) pv_env('DB_USER', 'root');
+$pass = (string) pv_env('DB_PASS', '');
 $charset = 'utf8mb4';
 
 // A product can have several categories (product_categories). These fragments
@@ -22,6 +24,7 @@ $options = [
 
 try {
     $pdo = new PDO($dsn, $user, $pass, $options);
+    $pdo->exec("SET time_zone = '+08:00'");
 } catch (PDOException $e) { 
     throw new PDOException($e->getMessage(), (int) $e->getCode());
 }

@@ -4,6 +4,8 @@
 // generates a session CSRF token, and verifies it except on GET/HEAD/OPTIONS.
 // Load with require_once because verify_csrf() is declared in this file.
 
+require_once __DIR__ . '/env.php';
+
 if (!defined('BASE_URL')) {
     define('BASE_URL', '/ProVendor');
 }

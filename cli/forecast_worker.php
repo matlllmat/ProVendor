@@ -34,6 +34,7 @@ ignore_user_abort(true);
 // with the rest of the app about which day "today" is.
 date_default_timezone_set('Asia/Manila');
 
+require_once __DIR__ . '/../config/env.php';
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../includes/flask_client.php';
 require_once __DIR__ . '/../queries/forecast.query.php';
