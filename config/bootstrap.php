@@ -7,7 +7,8 @@
 require_once __DIR__ . '/env.php';
 
 if (!defined('BASE_URL')) {
-    define('BASE_URL', '/ProVendor');
+    $appBaseUrl = pv_env('APP_BASE_URL', '/ProVendor');
+    define('BASE_URL', rtrim((string) $appBaseUrl, '/'));
 }
 
 // PHP date helpers use the application's Asia/Manila timezone. The CLI forecast

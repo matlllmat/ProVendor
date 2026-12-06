@@ -5,7 +5,12 @@
 // Uses PHP HTTP streams rather than the curl extension. The explicit IPv4
 // loopback address avoids localhost resolving to an unavailable IPv6 listener.
 
-const FLASK_BASE_URL = 'http://127.0.0.1:5000';
+require_once __DIR__ . '/../config/env.php';
+
+if (!defined('FLASK_BASE_URL')) {
+    $flaskBaseUrl = pv_env('FLASK_BASE_URL', 'http://127.0.0.1:5000');
+    define('FLASK_BASE_URL', rtrim((string) ($flaskBaseUrl !== '' ? $flaskBaseUrl : 'http://127.0.0.1:5000'), '/'));
+}
 
 // POSTs a JSON string. Returns [?string $body, int $status, ?string $error], where
 // $error is set only when the server couldn't be reached or didn't answer in time.
