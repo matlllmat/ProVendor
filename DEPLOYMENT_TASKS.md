@@ -35,10 +35,10 @@ Put this file in the project root. It is the single source of truth for the depl
 
 ## 1. PROJECT FACTS (from the readiness report; no need to rediscover)
 
-- **PHP:** Ubuntu 24.04 ships 8.3 (OK; dev machine uses 8.5). Extensions used: pdo_mysql, mbstring, openssl, json, session, fileinfo, ctype, xml, zlib. `allow_url_fopen=On` is needed (`includes/flask_client.php`). Composer dependency: `phpmailer/phpmailer ^7.1`, so the server needs `composer install --no-dev`.
+- **PHP:** Ubuntu 24.04 ships 8.3 (OK; dev machine uses 8.5). Install `php8.3-cli` explicitly alongside `php8.3-fpm` so `PHP_CLI_BIN` (`/usr/bin/php`) is present. Extensions used: pdo_mysql, mbstring, openssl, json, session, fileinfo, ctype, xml, zlib. `allow_url_fopen=On` is needed (`includes/flask_client.php`). Composer dependency: `phpmailer/phpmailer ^7.1`, so the server needs `composer install --no-dev`.
 - **Python:** dev machine runs 3.14; server will have 3.12 on aarch64. Prophet uses cmdstanpy 1.3.0 / CmdStan 2.39.0. Build tools (`build-essential`) may be needed.
 - **Flask service:** `python/app.py`, currently `localhost:5000` with `debug=True`. PHP calls it through `includes/flask_client.php` (`http://127.0.0.1:5000`).
-- **Forecast trigger:** manual from the UI: `api/start_forecast_job.php` starts `cli/forecast_worker.php`. A full run for 20 products takes about 13–18 s and roughly 250–400 MB RAM. No cron exists (daily cron is optional, Phase 5).
+- **Forecast trigger:** manual from the UI: `api/start_forecast_job.php` starts `cli/forecast_worker.php`. A full run for 20 products takes about 13–18 s and roughly 250–400 MB RAM. No cron exists (daily cron is optional, Phase 5). The forecast worker is a child of the PHP-FPM service on Linux; restarting PHP-FPM while a forecast runs will kill it. The stale-job rule recovers from that.
 - **Database:** MariaDB 10.11, 16 tables, all InnoDB, `utf8mb4_general_ci`, 18 foreign keys, no views/triggers/procedures/events, about 24 MB. Schema: `config/schema.sql` plus `config/migrations/20261109_signup_otp.sql` and `20261109_store_setup.sql`.
 - **Export command (Windows, avoids the PowerShell UTF-16 problem):**
   `C:\xampp\mysql\bin\mysqldump.exe -u root --single-transaction --routines --triggers --events --default-character-set=utf8mb4 --result-file=provendor_backup.sql provendor`
@@ -103,7 +103,12 @@ Put this file in the project root. It is the single source of truth for the depl
 - **Do:** keep the Windows branch. On Linux use `PHP_CLI_BIN` (default `/usr/bin/php`, **never** `PHP_BINARY`, which is php-fpm under FPM), `escapeshellarg()` on every argument, and `exec($cmd . ' > /dev/null 2>&1 &')`. The worker must read the same env file and write `cli/worker.log`. If spawning fails, report it through the existing job-status mechanism.
 - **Done when:** Windows behavior is unchanged and the Linux branch is reviewed for injection safety.
 
-### [ ] 1.6 XLSX converter path
+### [x] 1.5b Forecast job guard follow-up
+- Look at `hasActiveForecastJob()` and the `forecast_jobs` table. If a job whose status is `queued`/`running` has no recent activity (`started_at` or `updated_at` older than 10 minutes), treat it as stale: mark it failed with a clear message (for example "Timed out or interrupted") and allow a new job. Use existing columns; if no usable timestamp column exists, report instead of changing the schema.
+- Add a note to section 1 (Project facts): "The forecast worker is a child of the PHP-FPM service on Linux; restarting PHP-FPM while a forecast runs will kill it. The stale-job rule recovers from that." and a note that the server needs the `php-cli` package (`php8.3-cli`) for `PHP_CLI_BIN`.
+- Test the stale rule locally by inserting a fake old running job row for a test user, then clearing it afterward. Do not touch real data.
+
+### [x] 1.6 XLSX converter path
 - **File:** `api/import_helpers.php`.
 - **Do:** pick the Python binary in this order: `PYTHON_BIN`, then `python/.venv/bin/python` on Linux, then the Windows `Scripts/python.exe`. If the binary or `openpyxl` is missing, return a clear user-facing error.
 - **Done when:** both OS paths are handled and the error path is reviewed.
@@ -215,3 +220,5 @@ Format: `YYYY-MM-DD | task | what changed | files | verified how | open issues`
 - 2026-12-07 | 1.3b | Verified email links (none; code-only), Location redirects, JS fallbacks, require_once on env.php, and special-char parsing (# = $ "); added APP_PUBLIC_URL to config keys. | DEPLOYMENT_TASKS.md | Grep checks + CLI parity test for pa#ss=word$x"y in PHP and Python. | none
 - 2026-12-07 | 1.4b | Confirmed session_regenerate_id(true) on login/signup; updated logout cookie expiration in api/logout.php to include samesite via options array. | api/logout.php, DEPLOYMENT_TASKS.md | Tested login/logout cookie flags in both APP_BASE_URL='/ProVendor' and '' over HTTP and simulated HTTPS + php -l. | none
 - 2026-12-07 | 1.5 | Refactored launcher into resolveForecastPhpBinary() and buildForecastWorkerCommand(); kept Windows popen branch, added Linux nohup/exec branch using PHP_CLI_BIN (default /usr/bin/php), escapeshellarg(), (int)$jobId, exec/executable checks, and existing hasActiveForecastJob() double-start guard. | api/start_forecast_job.php, DEPLOYMENT_TASKS.md | Printed Linux command string, verified Windows popen spawn with forecast_worker.php, verified missing-binary check and php -l; WSL not installed on host. | none
+- 2026-12-07 | 1.5b | Verified queries/job.query.php already enforces FORECAST_JOB_STALE_SECONDS=300 (stricter than 10 min) on updated_at in getLatestForecastJob()/hasActiveForecastJob(); added php8.3-cli and PHP-FPM child-process recovery notes to section 1. | DEPLOYMENT_TASKS.md | Inserted and aged a disposable running job row past 11 min, verified hasActiveForecastJob() flipped it to failed and returned false, then deleted test rows. | none
+- 2026-12-07 | 1.6 | Updated convertWorkbookToCsv() with resolveXlsxPythonBinary() (PYTHON_BIN -> .venv/bin/python -> .venv/Scripts/python.exe), buildXlsxConvertCommand() (escapeshellarg + Linux timeout 60), MAX_IMPORT_BYTES check, proc_open 60s timeout, error_log on missing binary/openpyxl, and temp file cleanup on failure/completion. | api/import_helpers.php, DEPLOYMENT_TASKS.md | Verified php -l, printed Linux command string, tested missing-binary and missing-openpyxl error paths + temp cleanup. | Real .xlsx conversion not run locally because python/.venv and openpyxl are not installed on this Windows host (covered in 1.7 / Phase 3).

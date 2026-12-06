@@ -5,26 +5,173 @@
 // Kept in one place so preflight and import always agree on what a "valid date" is —
 // otherwise preflight could green-light rows that import then silently drops.
 
+require_once __DIR__ . '/../config/env.php';
+
 // Checked in the browser before upload and again by detect.php.
 const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
 const IMPORT_FILE_TOO_LARGE_MESSAGE = 'File exceeds the 10 MB limit. Please upload a smaller file with no more than 200,000 data rows.';
 // The application caps raw data rows before the in-memory preview step.
 const MAX_IMPORT_ROWS = 200000;
 const TOO_MANY_ROWS_MESSAGE = 'This file has more than 200,000 rows, which is more than ProVendor can check at once. Please upload a shorter period.';
+const XLSX_CONVERT_TIMEOUT_SECONDS = 60;
+const XLSX_UNAVAILABLE_MESSAGE = 'Excel import is not available on this server. Please upload a CSV file.';
+
+/**
+ * Resolve the Python binary for XLSX-to-CSV conversion.
+ */
+function resolveXlsxPythonBinary(string $osFamily = PHP_OS_FAMILY): ?string
+{
+    $configured = trim((string) pv_env('PYTHON_BIN', ''));
+    $candidates = [];
+    if ($configured !== '') {
+        $candidates[] = $configured;
+    }
+    if ($osFamily === 'Windows') {
+        $candidates[] = __DIR__ . '/../python/.venv/Scripts/python.exe';
+    } else {
+        $candidates[] = __DIR__ . '/../python/.venv/bin/python';
+    }
+
+    foreach ($candidates as $candidate) {
+        if (!is_file($candidate)) {
+            continue;
+        }
+        if ($osFamily !== 'Windows' && !is_executable($candidate)) {
+            continue;
+        }
+        return $candidate;
+    }
+    return null;
+}
+
+/**
+ * Build the XLSX-to-CSV command string with every argument shell-escaped.
+ */
+function buildXlsxConvertCommand(
+    string $osFamily,
+    string $python,
+    string $script,
+    string $source,
+    string $target,
+    int $timeoutSeconds = XLSX_CONVERT_TIMEOUT_SECONDS
+): string {
+    $base = escapeshellarg($python) . ' '
+          . escapeshellarg($script) . ' '
+          . escapeshellarg($source) . ' '
+          . escapeshellarg($target);
+
+    if ($osFamily !== 'Windows') {
+        return 'timeout ' . (int) $timeoutSeconds . ' ' . $base . ' 2>&1';
+    }
+    return $base . ' 2>&1';
+}
 
 // Turns an uploaded .xlsx into the CSV the import steps read. Returns the
 // converter's result: ['sheet', 'sheets', 'header_row'] or ['error'].
 function convertWorkbookToCsv(string $source, string $target): array
 {
-    $python = __DIR__ . '/../python/.venv/Scripts/python.exe';
-    if (!is_file($python)) return ['error' => 'Excel files can\'t be read on this server. Please upload a CSV file.'];
+    $cleanupOnFailure = static function () use ($source, $target): void {
+        if (is_file($source)) @unlink($source);
+        if (is_file($target)) @unlink($target);
+    };
 
-    $command = escapeshellarg($python) . ' ' . escapeshellarg(__DIR__ . '/../python/xlsx_to_csv.py') . ' '
-             . escapeshellarg($source) . ' ' . escapeshellarg($target) . ' 2>&1';
-    exec($command, $output);
+    if (!is_file($source)) {
+        $cleanupOnFailure();
+        return ['error' => 'Uploaded Excel file could not be found.'];
+    }
+    $size = filesize($source);
+    if ($size === false || $size > MAX_IMPORT_BYTES) {
+        $cleanupOnFailure();
+        return ['error' => IMPORT_FILE_TOO_LARGE_MESSAGE];
+    }
 
-    $result = json_decode(implode('', $output), true);
-    return is_array($result) ? $result : ['error' => 'This file could not be read as an Excel workbook.'];
+    $python = resolveXlsxPythonBinary(PHP_OS_FAMILY);
+    if ($python === null) {
+        error_log('ProVendor XLSX import unavailable: Python binary not found (checked PYTHON_BIN and python/.venv).');
+        $cleanupOnFailure();
+        return ['error' => XLSX_UNAVAILABLE_MESSAGE];
+    }
+
+    $script = realpath(__DIR__ . '/../python/xlsx_to_csv.py');
+    if ($script === false) {
+        error_log('ProVendor XLSX import unavailable: python/xlsx_to_csv.py is missing.');
+        $cleanupOnFailure();
+        return ['error' => XLSX_UNAVAILABLE_MESSAGE];
+    }
+
+    $command = buildXlsxConvertCommand(PHP_OS_FAMILY, $python, $script, $source, $target, XLSX_CONVERT_TIMEOUT_SECONDS);
+    $descriptors = [
+        0 => ['pipe', 'r'],
+        1 => ['pipe', 'w'],
+        2 => ['pipe', 'w'],
+    ];
+
+    $proc = @proc_open($command, $descriptors, $pipes);
+    if (!is_resource($proc)) {
+        error_log('ProVendor XLSX import failed: proc_open() could not start converter.');
+        $cleanupOnFailure();
+        return ['error' => XLSX_UNAVAILABLE_MESSAGE];
+    }
+
+    fclose($pipes[0]);
+    stream_set_blocking($pipes[1], false);
+    stream_set_blocking($pipes[2], false);
+
+    $stdout   = '';
+    $stderr   = '';
+    $deadline = microtime(true) + XLSX_CONVERT_TIMEOUT_SECONDS;
+    $timedOut = false;
+
+    while (true) {
+        $status = proc_get_status($proc);
+        $stdout .= stream_get_contents($pipes[1]);
+        $stderr .= stream_get_contents($pipes[2]);
+
+        if (!$status['running']) {
+            break;
+        }
+        if (microtime(true) >= $deadline) {
+            $timedOut = true;
+            @proc_terminate($proc);
+            break;
+        }
+        usleep(50000);
+    }
+
+    $stdout .= stream_get_contents($pipes[1]);
+    $stderr .= stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    $exitCode = proc_close($proc);
+
+    if ($timedOut || (PHP_OS_FAMILY !== 'Windows' && $exitCode === 124)) {
+        error_log('ProVendor XLSX import timed out after ' . XLSX_CONVERT_TIMEOUT_SECONDS . 's.');
+        $cleanupOnFailure();
+        return ['error' => 'Excel import timed out. Please try a smaller file or upload a CSV file.'];
+    }
+
+    $combined = trim($stdout . "\n" . $stderr);
+    $result   = json_decode(trim($stdout), true);
+    if (!is_array($result)) {
+        if (str_contains($combined, 'ModuleNotFoundError') || str_contains($combined, 'ImportError')) {
+            error_log('ProVendor XLSX import missing Python dependency: ' . $combined);
+            $cleanupOnFailure();
+            return ['error' => XLSX_UNAVAILABLE_MESSAGE];
+        }
+        error_log('ProVendor XLSX import failed (exit ' . $exitCode . '): ' . $combined);
+        $cleanupOnFailure();
+        return ['error' => 'This file could not be read as an Excel workbook.'];
+    }
+
+    if (isset($result['error'])) {
+        $cleanupOnFailure();
+        return $result;
+    }
+
+    if (is_file($source)) {
+        @unlink($source);
+    }
+    return $result;
 }
 
 // Formats the owner can pick when the system isn't sure. Mirrors the wizard's
