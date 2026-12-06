@@ -82,7 +82,7 @@ Put this file in the project root. It is the single source of truth for the depl
 - **Do:** `BASE_URL` from `APP_BASE_URL` (default `/ProVendor` locally; an empty string must be valid for a root domain, so use "is set" not "is truthy"). `FLASK_BASE_URL` from env with default `http://127.0.0.1:5000`. **Grep PHP, JS, CSS and HTML for `/ProVendor`** (also `fetch(` and `href=` building paths) and replace hardcoded occurrences with `BASE_URL` or a value injected into the page for JS. Report the list.
 - **Done when:** no hardcoded `/ProVendor` remains outside defaults, and the app works locally under `/ProVendor`.
 
-### [ ] 1.4 Session cookie security
+### [x] 1.4 Session cookie security
 - **File:** `config/bootstrap.php`.
 - **Do:** before `session_start()`: `session_set_cookie_params(['httponly'=>true,'samesite'=>'Lax','secure'=>$isHttps])` plus `session.use_strict_mode=1`. `$isHttps` is true if `$_SERVER['HTTPS']` is on, or `X-Forwarded-Proto` is `https`, or `APP_FORCE_HTTPS=1`.
 - **Done when:** login still works over plain HTTP locally; cookie flags are correct when HTTPS is simulated.
@@ -188,7 +188,7 @@ Exact numbered commands for a fresh Ubuntu 24.04 arm64 VM: apt packages (php-fpm
 
 ## 8. DECISIONS & NOTES (append, newest at bottom)
 
-- (empty)
+- 2026-12-07: Prior prompt had no (a)-(d) Task 1.3 follow-up list; Task 1.3 save point (`b011b02`) was already clean and committed on `deploy-prep`.
 
 ## 9. STATUS LOG (append, newest at bottom)
 
@@ -198,3 +198,4 @@ Format: `YYYY-MM-DD | task | what changed | files | verified how | open issues`
 - 2026-12-06 | 1.1 | Added pv_env() config loader, updated db.php to read DB_* env keys and set +08:00 session time_zone, included env.php in bootstrap.php and cli/forecast_worker.php. | config/env.php, config/db.php, config/bootstrap.php, cli/forecast_worker.php, DEPLOYMENT_TASKS.md | CLI test script (no-env DB connect + +08:00 tz, temp env file override) and php -l on all 4 files. | none
 - 2026-12-06 | 1.2 | Added pv_env() Python config loader, updated app.py DB dict (+08:00 init_command) and sheets.py CREDS_PATH; xlsx_to_csv.py needs no config. | python/config_loader.py, python/app.py, python/sheets.py, DEPLOYMENT_TASKS.md | Verified PyMySQL +08:00 tz, temp env override, and Flask /health startup with no env file. | none
 - 2026-12-06 | 1.3 | Read BASE_URL from APP_BASE_URL (allows empty root) and FLASK_BASE_URL from env; grepped PHP/JS/CSS/HTML for /ProVendor and hardcoded paths (already centralized via BASE_URL and meta[data-base]). Changed: config/bootstrap.php (1), includes/flask_client.php (1). | config/bootstrap.php, includes/flask_client.php, DEPLOYMENT_TASKS.md | Tested APP_BASE_URL='/ProVendor' and '' (login, redirect, API, logout, navbar links) and php -l. | tests/signup_verification.php still defines BASE_URL='/ProVendor' (handled in 1.9)
+- 2026-12-07 | 1.4 | Enabled session.use_strict_mode=1 and session_set_cookie_params (HttpOnly, SameSite=Lax, Secure on HTTPS/X-Forwarded-Proto/APP_FORCE_HTTPS=1). | config/bootstrap.php, DEPLOYMENT_TASKS.md | Verified Set-Cookie header over local HTTP (HttpOnly; SameSite=Lax) and simulated HTTPS via X-Forwarded-Proto (secure; HttpOnly; SameSite=Lax) + php -l. | none
