@@ -22,15 +22,14 @@ $units = fn($v) => number_format((int) $v);
 ════════════════════════════════════════════ -->
 <main class="max-w-5xl mx-auto px-6 py-8">
 
-    <div class="db-head mb-6">
-        <div>
-            <h1 class="text-2xl font-semibold text-[#261F0E] tracking-tight">Dashboard</h1>
-            <p class="text-sm text-[#261F0E] mt-1" style="opacity:0.5">
-                What to restock and how your store is tracking — at a glance.
-            </p>
-        </div>
-        <span class="db-horizon-chip"><?php echo ucfirst($windowPhrase); ?></span>
-    </div>
+    <?php
+    $mhPage      = 'Dashboard';
+    $mhPageHint  = 'What to restock and how your store is tracking — at a glance.';
+    $mhStoreName = $_dUser['store_name'] ?? '';
+    $mhOwnerName = $_dUser['name']       ?? '';
+    $mhRightSlot = '<span class="db-horizon-chip">' . htmlspecialchars(ucfirst($windowPhrase), ENT_QUOTES, 'UTF-8') . '</span>';
+    require __DIR__ . '/../includes/masthead.php';
+    ?>
 
     <?php if (!$hasProducts): ?>
     <!-- No products at all -->

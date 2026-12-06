@@ -2,13 +2,7 @@
    Dashboard (landing) — restock command center + store overview.
    Palette: #F0E8D0 bg · #261F0E dark · #D2C8AE border · #1A6933 green · #FF5722 orange · #FF1A1A red */
 
-/* ── Heading ── */
-.db-head {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 1rem;
-}
+/* ── Masthead horizon chip ── */
 .db-horizon-chip {
     font-size: 0.7rem;
     font-weight: 600;
@@ -455,7 +449,7 @@
 /* ── Print: isolate the restock table as a shopping list ── */
 @media print {
     body { background: #fff; }
-    header, footer, .toast-container, .db-head, .db-reforecast, .db-summary, .db-banner, .db-lower, .db-breakdown, .db-restock-tools, .db-pager, .db-card-actions { display: none !important; }
+    header, footer, .toast-container, .pv-masthead, .db-reforecast, .db-summary, .db-banner, .db-lower, .db-breakdown, .db-restock-tools, .db-pager, .db-card-actions { display: none !important; }
     main { padding: 0 !important; max-width: none !important; }
     .db-card { border: none; box-shadow: none; padding: 0; }
     /* Printing a shopping list shouldn't truncate it to whatever page was on

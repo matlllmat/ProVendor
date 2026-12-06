@@ -22,13 +22,14 @@ require_once __DIR__ . '/../includes/header.php';
 ════════════════════════════════════════════ -->
 <main class="max-w-5xl mx-auto px-6 py-8">
 
-    <!-- Page heading -->
-    <div class="mb-1">
-        <h1 class="text-2xl font-semibold text-[#261F0E] tracking-tight">Settings</h1>
-        <p class="text-sm text-[#261F0E] mt-1" style="opacity:0.5">
-            Manage your sales data, account, and forecasting.
-        </p>
-    </div>
+    <?php
+    $mhPage      = 'Settings';
+    $mhPageHint  = 'Manage your sales data, account, and forecasting.';
+    $mhStoreName = $profile['store_name'] ?? '';
+    $mhOwnerName = $profile['name']       ?? '';
+    $mhRightSlot = '';
+    require __DIR__ . '/../includes/masthead.php';
+    ?>
 
     <!-- Tab bar -->
     <div class="tab-bar">
@@ -1157,12 +1158,14 @@ require_once __DIR__ . '/../includes/header.php';
 
 // ── Tab switching ─────────────────────────────────────────────────────────────
 var TABS = ['import', 'profile', 'forecast'<?php echo SHOW_ACCURACY_FEATURES ? ", 'reports'" : ''; ?>];
-function switchTab(name) {
+function switchTab(name, updateHash) {
     TABS.forEach(function (t) {
         document.getElementById('tab-btn-' + t)    .classList.toggle('active', name === t);
         document.getElementById('tab-content-' + t).classList.toggle('hidden', name !== t);
     });
-    window.location.hash = name;
+    if (updateHash !== false && window.location.hash !== '#' + name) {
+        window.location.hash = name;
+    }
 
     // First time the Reports tab is opened, quietly test any product that
     // doesn't have a cached accuracy figure yet — no button, no upload needed.
@@ -1171,6 +1174,17 @@ function switchTab(name) {
         runCatalogueAccuracy(false);
     }
 }
+
+function syncTabFromHash() {
+    var hash = window.location.hash.replace('#', '');
+    if (TABS.indexOf(hash) !== -1) {
+        switchTab(hash, false);
+    } else if (hash === '') {
+        switchTab('profile', false);
+    }
+}
+
+window.addEventListener('hashchange', syncTabFromHash);
 
 // Restore the active tab on load.
 // Default is My Profile. Switch away from it if:
@@ -1184,6 +1198,12 @@ document.addEventListener('DOMContentLoaded', function() {
         switchTab('import');
     } else if (TABS.indexOf(hash) !== -1) {
         switchTab(hash);
+    }
+    var editStoreLink = document.querySelector('.pv-masthead-edit');
+    if (editStoreLink) {
+        editStoreLink.addEventListener('click', function () {
+            switchTab('profile');
+        });
     }
     wRestoreState();
 
@@ -1264,6 +1284,15 @@ async function doSaveProfile() {
             // Update the stored originals so the button re-disables correctly.
             profileOriginal.name      = document.getElementById('profile-name').value.trim();
             profileOriginal.storeName = document.getElementById('profile-store-name').value.trim();
+
+            var mhStoreEl = document.querySelector('.pv-masthead-title-text');
+            var mhOwnerEl = document.querySelector('.pv-masthead-owner-name');
+            if (mhStoreEl) {
+                mhStoreEl.textContent = profileOriginal.storeName !== '' ? profileOriginal.storeName : 'Your store';
+            }
+            if (mhOwnerEl) {
+                mhOwnerEl.textContent = profileOriginal.name !== '' ? profileOriginal.name : 'Not set';
+            }
 
             showProfileFeedback('profile-save-feedback', 'success', 'Profile saved successfully.');
         } else {

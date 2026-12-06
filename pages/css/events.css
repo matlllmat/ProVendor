@@ -1,14 +1,6 @@
 /* pages/css/events.css
    Styles for the Events management page. */
 
-/* ── Page header ── */
-.events-subtitle {
-    font-size: 0.875rem;
-    color: #261F0E;
-    opacity: 0.5;
-    margin-top: 0.25rem;
-}
-
 /* ── Methodology explainer ──
    Two side-by-side panels at the top of the page documenting how Confidence and
    Model Impact are worked out, so they are read before the list. */

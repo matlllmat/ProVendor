@@ -562,7 +562,11 @@ var ChartModal = (function () {
         document.getElementById('cm-opt-history').addEventListener('change', _toggleForecastOnly);
         document.getElementById('cm-opt-forecast').addEventListener('change', _toggleForecast);
         _wireOptionsMenu();
-        document.getElementById('cm-zoom-btn').addEventListener('click', function () { if (_chart) _chart.resetZoom(); });
+        document.getElementById('cm-zoom-btn').addEventListener('click', function () {
+            if (!_chart) return;
+            _chart.resetZoom();
+            if (_st.eventsOn) _applyAnnotations();
+        });
 
         var nvOverlayBtn = document.getElementById('cm-opt-nv');
         if (nvOverlayBtn) nvOverlayBtn.addEventListener('click', _toggleNvOverlay);
@@ -889,11 +893,17 @@ var ChartModal = (function () {
         _st.infoTab   = null;
         _st.infoAvail = { restock: false, why: false, accuracy: false };
 
-        // Index per-day Prophet components by normalized date so the tooltip and
+        var fcList          = cfg.forecast || [];
+        _st.fcStartYear     = fcList.length ? parseInt(fcList[0].date.slice(0, 4), 10) : 2000;
+        _st.fcMaxYearOffset = 0;
+
+        // Index per-day Prophet components by mapped axis date so the tooltip and
         // reasoning panel can look them up without rescanning the forecast array.
         _st.fcComponents = {};
-        (cfg.forecast || []).forEach(function (r) {
-            if (r.components) _st.fcComponents[_nd(r.date)] = r.components;
+        fcList.forEach(function (r) {
+            var off = parseInt(r.date.slice(0, 4), 10) - _st.fcStartYear;
+            if (off > _st.fcMaxYearOffset) _st.fcMaxYearOffset = off;
+            if (r.components) _st.fcComponents[_fcAxisDate(r.date, _st.fcStartYear)] = r.components;
         });
 
         // Newsvendor overlay starts hidden — only shown once restock is generated.
@@ -1115,11 +1125,18 @@ var ChartModal = (function () {
         return externalChartTooltip(context, _st);
     }
 
-    // ── normalize date to base year 2000 (year overlay) ──────────────────────
-    function _nd(d) {
+    // ── map forecast date onto continuous overlay axis (2000 + yearOffset) ────
+    // Preserves chronological order across Dec 31 -> Jan 1 (e.g. 2027-01-01 -> 2001-01-01)
+    // so multi-year/cross-year forecasts never wrap back to Jan 2000.
+    function _fcAxisDate(d, startYear) {
         if (!d) return null;
-        var n = '2000' + d.slice(4);
-        return n === '2000-02-29' ? '2000-02-28' : n;
+        var off      = parseInt(d.slice(0, 4), 10) - startYear;
+        var axisYear = 2000 + off;
+        var n        = axisYear + d.slice(4);
+        if (n.slice(4) === '-02-29' && !(axisYear % 4 === 0 && (axisYear % 100 !== 0 || axisYear % 400 === 0))) {
+            return axisYear + '-02-28';
+        }
+        return n;
     }
 
     // Today as a local 'YYYY-MM-DD' — the boundary between the elapsed (dimmed)
@@ -1151,18 +1168,19 @@ var ChartModal = (function () {
             };
         });
 
-        _st.fcStart = forecast.length ? _nd(forecast[0].date) : null;
+        var fcStartYear = _st.fcStartYear || 2000;
+        _st.fcStart = forecast.length ? _fcAxisDate(forecast[0].date, fcStartYear) : null;
         var fcDS = [];
         if (hasBand) {
-            fcDS.push({ label: '_upper', data: forecast.map(function (r) { return { x: _nd(r.date), y: r.upper }; }), borderColor: 'transparent', backgroundColor: 'rgba(255,87,34,0.13)', borderWidth: 0, pointRadius: 0, fill: '+1', tension: 0.3 });
-            fcDS.push({ label: '_lower', data: forecast.map(function (r) { return { x: _nd(r.date), y: r.lower }; }), borderColor: 'transparent', borderWidth: 0, pointRadius: 0, fill: false, tension: 0.3 });
+            fcDS.push({ label: '_upper', data: forecast.map(function (r) { return { x: _fcAxisDate(r.date, fcStartYear), y: r.upper, realDate: r.date }; }), borderColor: 'transparent', backgroundColor: 'rgba(255,87,34,0.13)', borderWidth: 0, pointRadius: 0, fill: '+1', tension: 0.3 });
+            fcDS.push({ label: '_lower', data: forecast.map(function (r) { return { x: _fcAxisDate(r.date, fcStartYear), y: r.lower, realDate: r.date }; }), borderColor: 'transparent', borderWidth: 0, pointRadius: 0, fill: false, tension: 0.3 });
         }
         // Split the projected line at "today": days already elapsed render dimmed
         // (the forecast that was made, kept as a record), the rest bright.
         var today   = _todayYMD();
         var pastPts = [], futurePts = [];
         forecast.forEach(function (r) {
-            var pt = { x: _nd(r.date), y: r.predicted };
+            var pt = { x: _fcAxisDate(r.date, fcStartYear), y: r.predicted, realDate: r.date };
             if (r.date < today) pastPts.push(pt);
             else                futurePts.push(pt);
         });
@@ -1180,7 +1198,7 @@ var ChartModal = (function () {
             var scale = _st.meta.optimal_total / _st.meta.total_predicted;
             fcDS.push({
                 label: 'Newsvendor Order',
-                data: forecast.map(function (r) { return { x: _nd(r.date), y: r.predicted * scale }; }),
+                data: forecast.map(function (r) { return { x: _fcAxisDate(r.date, fcStartYear), y: r.predicted * scale, realDate: r.date }; }),
                 borderColor: '#FF1493', borderWidth: 3, borderDash: [3, 3],
                 backgroundColor: 'transparent',
                 pointRadius: 0, pointHoverRadius: 4,
@@ -1190,7 +1208,7 @@ var ChartModal = (function () {
 
         var datasets = histDS.concat(fcDS);
 
-        var minN = '2000-12-31', maxN = '2000-01-01';
+        var minN = null, maxN = null;
         datasets.forEach(function (ds) {
             if (ds.label === '_upper' || ds.label === '_lower') return;
             // Forecast-only mode fits the x-axis to just the forecast window (skip
@@ -1198,13 +1216,16 @@ var ChartModal = (function () {
             // instead of sitting as a small segment on a full Jan–Dec axis.
             if (_st.forecastOnly && years.indexOf(ds.label) !== -1) return;
             ds.data.forEach(function (p) {
-                if (p.x && p.x < minN) minN = p.x;
-                if (p.x && p.x > maxN) maxN = p.x;
+                if (!p.x) return;
+                if (minN === null || p.x < minN) minN = p.x;
+                if (maxN === null || p.x > maxN) maxN = p.x;
             });
         });
+        if (!minN) minN = '2000-01-01';
+        if (!maxN) maxN = '2000-12-31';
         var PAD  = 3 * 86400000;
-        var minT = new Date(minN).getTime() - PAD;
-        var maxT = new Date(maxN).getTime() + PAD;
+        var minT = new Date(minN + 'T00:00:00').getTime() - PAD;
+        var maxT = new Date(maxN + 'T00:00:00').getTime() + PAD;
 
         var ann = _st.fcStart ? { fcStart: buildForecastStartAnnotation(_st.fcStart) } : {};
 
@@ -1246,28 +1267,60 @@ var ChartModal = (function () {
 
     // ── WEEKLY VIEW — bar chart, ISO weeks grouped by year ────────────────────
     function _renderWeeklyView(historical, forecast) {
-        function weekOfYear(dateStr) {
+        function isoWeekInfo(dateStr) {
             var d = new Date(dateStr + 'T00:00:00');
             var target = new Date(d.valueOf());
             var dayNr = (d.getDay() + 6) % 7;
             target.setDate(target.getDate() - dayNr + 3);
+            var isoYear  = target.getFullYear();
             var firstThu = target.valueOf();
             target.setMonth(0, 1);
             if (target.getDay() !== 4) target.setMonth(0, 1 + ((4 - target.getDay()) + 7) % 7);
-            return 1 + Math.ceil((firstThu - target) / 604800000);
+            return { year: isoYear, week: 1 + Math.ceil((firstThu - target) / 604800000) };
         }
 
         var byYear  = {};
         var maxWeek = 52;
         historical.forEach(function (r) {
             var yr = r.date.slice(0, 4);
-            var wk = weekOfYear(r.date);
+            var wk = isoWeekInfo(r.date).week;
             if (wk > maxWeek) maxWeek = wk;
             if (!byYear[yr]) byYear[yr] = {};
             byYear[yr][wk] = (byYear[yr][wk] || 0) + r.actual;
         });
 
-        var labels    = Array.from({ length: maxWeek }, function (_, i) { return 'W' + (i + 1); });
+        var fcInfos = forecast.map(function (r) {
+            return { r: r, info: isoWeekInfo(r.date) };
+        });
+        var fcStartIsoYear = fcInfos.length ? fcInfos[0].info.year : null;
+        fcInfos.forEach(function (item) {
+            if (fcStartIsoYear !== null && item.info.year === fcStartIsoYear && item.info.week > maxWeek) {
+                maxWeek = item.info.week;
+            }
+        });
+
+        var extraLabels = [];
+        var extraIdx    = {};
+        var fcByIdx     = {};
+        fcInfos.forEach(function (item) {
+            var info = item.info;
+            var idx;
+            if (fcStartIsoYear !== null && info.year > fcStartIsoYear) {
+                var key = info.year + ' W' + info.week;
+                if (extraIdx[key] === undefined) {
+                    extraIdx[key] = maxWeek + extraLabels.length;
+                    extraLabels.push(key);
+                }
+                idx = extraIdx[key];
+            } else {
+                idx = info.week - 1;
+            }
+            fcByIdx[idx] = (fcByIdx[idx] || 0) + item.r.predicted;
+            // Aggregate Prophet components for this bar (dataIndex = idx).
+            _aggregateInto(_st.fcBucketComponents, idx, item.r.components);
+        });
+
+        var labels    = Array.from({ length: maxWeek }, function (_, i) { return 'W' + (i + 1); }).concat(extraLabels);
         var years     = Object.keys(byYear).sort();
         var allActive = _st.activeYears.size === 0;
 
@@ -1276,8 +1329,9 @@ var ChartModal = (function () {
         // don't crowd the hover or leave visual ghosts.
         var histDS = years.map(function (yr, i) {
             var c = YEAR_COLORS[i % YEAR_COLORS.length];
-            var data = Array.from({ length: maxWeek }, function (_, w) {
-                var v = byYear[yr][w + 1];
+            var data = Array.from({ length: labels.length }, function (_, idx) {
+                if (idx >= maxWeek) return null;
+                var v = byYear[yr][idx + 1];
                 return v !== undefined ? v : null;
             });
             return { label: yr, data: data, hidden: !(allActive || _st.activeYears.has(yr)),
@@ -1285,15 +1339,8 @@ var ChartModal = (function () {
                 categoryPercentage: 0.85, barPercentage: 0.92 };
         });
 
-        var fcByWeek = {};
-        forecast.forEach(function (r) {
-            var wk = weekOfYear(r.date);
-            fcByWeek[wk] = (fcByWeek[wk] || 0) + r.predicted;
-            // Aggregate Prophet components for this bar (dataIndex = wk - 1).
-            _aggregateInto(_st.fcBucketComponents, wk - 1, r.components);
-        });
-        var fcData = Array.from({ length: maxWeek }, function (_, w) {
-            var v = fcByWeek[w + 1];
+        var fcData = Array.from({ length: labels.length }, function (_, idx) {
+            var v = fcByIdx[idx];
             return v !== undefined ? v : null;
         });
         var fcDS = { label: 'Forecast', data: fcData, backgroundColor: 'rgba(255,87,34,0.78)', borderColor: '#FF5722', borderWidth: 1, borderRadius: 2,
@@ -1329,24 +1376,42 @@ var ChartModal = (function () {
             byYear[yr][m] = (byYear[yr][m] || 0) + r.actual;
         });
 
+        var fcStartYear = forecast.length ? parseInt(forecast[0].date.slice(0, 4), 10) : null;
+        var labels      = MONTH_LABELS.slice();
+        var extraIdx    = {};
+        var fcData      = new Array(12).fill(null);
+        forecast.forEach(function (r) {
+            var yr = parseInt(r.date.slice(0, 4), 10);
+            var m  = parseInt(r.date.slice(5, 7), 10) - 1;
+            var idx;
+            if (fcStartYear !== null && yr > fcStartYear) {
+                var key = yr + '-' + m;
+                if (extraIdx[key] === undefined) {
+                    extraIdx[key] = labels.length;
+                    labels.push(MONTH_LABELS[m] + ' ' + yr);
+                    fcData.push(null);
+                }
+                idx = extraIdx[key];
+            } else {
+                idx = m;
+            }
+            fcData[idx] = (fcData[idx] || 0) + r.predicted;
+            // Aggregate Prophet components for this month (dataIndex = idx).
+            _aggregateInto(_st.fcBucketComponents, idx, r.components);
+        });
+
         var years     = Object.keys(byYear).sort();
         var allActive = _st.activeYears.size === 0;
 
         var histDS = years.map(function (yr, i) {
-            var c = YEAR_COLORS[i % YEAR_COLORS.length];
-            return { label: yr, data: byYear[yr], hidden: !(allActive || _st.activeYears.has(yr)),
+            var c    = YEAR_COLORS[i % YEAR_COLORS.length];
+            var data = byYear[yr].slice();
+            while (data.length < labels.length) data.push(null);
+            return { label: yr, data: data, hidden: !(allActive || _st.activeYears.has(yr)),
                 backgroundColor: hexToRgba(c, 0.75), borderColor: c, borderWidth: 1, borderRadius: 4,
                 categoryPercentage: 0.8, barPercentage: 0.9 };
         });
 
-        var fcByMonth = new Array(12).fill(null);
-        forecast.forEach(function (r) {
-            var m = parseInt(r.date.slice(5, 7), 10) - 1;
-            fcByMonth[m] = (fcByMonth[m] || 0) + r.predicted;
-            // Aggregate Prophet components for this month (dataIndex = m).
-            _aggregateInto(_st.fcBucketComponents, m, r.components);
-        });
-        var fcData = fcByMonth;
         var fcDS = { label: 'Forecast', data: fcData, backgroundColor: 'rgba(255,87,34,0.78)', borderColor: '#FF5722', borderWidth: 1, borderRadius: 4,
             categoryPercentage: 0.8, barPercentage: 0.9 };
 
@@ -1363,7 +1428,7 @@ var ChartModal = (function () {
             });
         }
 
-        _chart = _barChart(MONTH_LABELS, allDS);
+        _chart = _barChart(labels, allDS);
         _buildYearPills(years);
     }
 
@@ -1570,9 +1635,9 @@ var ChartModal = (function () {
         if (!ch || !ch.scales || !ch.scales.x) return;
         if (_st.view !== 'daily') return;  // annotations only apply to the time-axis daily view
         var base = _st.fcStart ? { fcStart: buildForecastStartAnnotation(_st.fcStart) } : {};
-        // Daily view uses the year-overlay axis (base year 2000) — match with normalize=true.
+        // Daily view uses the continuous overlay axis (2000 + offset) — match with normalize=true.
         ch.options.plugins.annotation.annotations = _st.eventsOn
-            ? Object.assign(base, buildChartAnnotations(tsToDateStr(ch.scales.x.min), tsToDateStr(ch.scales.x.max), true, _st.disabledIds))
+            ? Object.assign(base, buildChartAnnotations(tsToDateStr(ch.scales.x.min), tsToDateStr(ch.scales.x.max), true, _st.disabledIds, { maxYearOffset: _st.fcMaxYearOffset || 0 }))
             : base;
         ch.update('none');
     }

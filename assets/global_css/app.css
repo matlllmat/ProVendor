@@ -387,3 +387,94 @@ input::placeholder {
 }
 .bp-btn-save:hover:not(:disabled) { opacity: 0.86; }
 .bp-btn-save:disabled { opacity: 0.35; cursor: not-allowed; }
+
+/* ======================================================
+   PAGE MASTHEAD  (includes/masthead.php)
+   Shared across Dashboard, Forecast, Events, and Settings.
+   Sits directly on the page background (no card/border/box).
+====================================================== */
+.pv-masthead {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.85rem 1.5rem;
+    margin: 0 0 22px;
+}
+.pv-masthead-main {
+    min-width: 0;
+    flex: 1 1 auto;
+}
+.pv-masthead-label {
+    margin: 0;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    color: rgba(38,31,14,0.5);
+}
+.pv-masthead-title {
+    margin: 0.25rem 0 0.35rem;
+    font-family: 'Lora', serif;
+    font-size: 32px;
+    font-weight: 600;
+    line-height: 1.15;
+    color: #261F0E;
+    letter-spacing: -0.01em;
+}
+.pv-masthead-title-text {
+    display: inline-block;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: bottom;
+}
+.pv-masthead-sub {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.45;
+    color: rgba(38,31,14,0.55);
+}
+.pv-masthead-owner-name {
+    color: #261F0E;
+    font-weight: 600;
+}
+.pv-masthead-sep {
+    opacity: 0.7;
+}
+.pv-masthead-edit {
+    font-size: 13px;
+    color: rgba(38,31,14,0.55);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: color 0.14s;
+}
+.pv-masthead-edit:hover {
+    text-decoration: underline;
+    color: #261F0E;
+}
+.pv-masthead-edit:focus-visible {
+    outline: 2px solid #1A6933;
+    outline-offset: 2px;
+    border-radius: 3px;
+}
+.pv-masthead-right {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-shrink: 0;
+}
+
+@media (max-width: 720px) {
+    .pv-masthead {
+        flex-wrap: wrap;
+        align-items: flex-start;
+    }
+    .pv-masthead-main {
+        flex: 1 1 100%;
+    }
+    .pv-masthead-right {
+        flex-basis: 100%;
+    }
+}

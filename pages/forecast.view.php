@@ -18,13 +18,14 @@ require_once __DIR__ . '/../includes/header.php';
 ════════════════════════════════════════════ -->
 <main class="max-w-5xl mx-auto px-6 py-8">
 
-    <!-- Page heading -->
-    <div class="mb-6">
-        <h1 class="text-2xl font-semibold text-[#261F0E] tracking-tight">Demand Forecast</h1>
-        <p class="text-sm text-[#261F0E] mt-1" style="opacity:0.5">
-            Pick a time frame and ProVendor forecasts demand + a restock quantity for every product automatically.
-        </p>
-    </div>
+    <?php
+    $mhPage      = 'Forecast';
+    $mhPageHint  = 'Pick a time frame and ProVendor forecasts demand + a restock quantity for every product automatically.';
+    $mhStoreName = $_fUser['store_name'] ?? '';
+    $mhOwnerName = $_fUser['name']       ?? '';
+    $mhRightSlot = '';
+    require __DIR__ . '/../includes/masthead.php';
+    ?>
 
     <!-- ── Chart Card ─────────────────────────────────────────────────────── -->
     <div class="chart-card">
@@ -1075,8 +1076,8 @@ function renderDailyView(historical) {
         });
     });
     const PAD   = 3 * 86400000;
-    const minTs = new Date(minNorm).getTime() - PAD;
-    const maxTs = new Date(maxNorm).getTime() + PAD;
+    const minTs = new Date(minNorm + 'T00:00:00').getTime() - PAD;
+    const maxTs = new Date(maxNorm + 'T00:00:00').getTime() + PAD;
 
     demandChart = new Chart(document.getElementById('demand-chart'), {
         type: 'line',

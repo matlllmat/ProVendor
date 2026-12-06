@@ -12,17 +12,22 @@ function normYear(d) {
     return n === '2000-02-29' ? '2000-02-28' : n;
 }
 
-// Returns CHART_EVENTS that overlap a given normalized date (year 2000 format),
-// deduplicated by name. Excludes IDs in disabledIds.
+// Returns CHART_EVENTS that overlap a given normalized date (year 2000 or mapped
+// 2000+offset format), deduplicated by name. Excludes IDs in disabledIds.
 function getEventsOnNormDate(normDate, disabledIds) {
     var skip = disabledIds || new Set();
     var seen = new Set();
     var result = [];
+    var targetMM = normYear(normDate).slice(5);
     (CHART_EVENTS || []).forEach(function (ev) {
         if (skip.has(ev.id)) return;
-        var start = normYear(ev.instance_start);
-        var end   = normYear(ev.instance_end || ev.instance_start);
-        if (start && normDate >= start && normDate <= end && !seen.has(ev.name)) {
+        var sMM = normYear(ev.instance_start).slice(5);
+        var eMM = normYear(ev.instance_end || ev.instance_start).slice(5);
+        if (!sMM) return;
+        var hits = (sMM <= eMM)
+            ? (targetMM >= sMM && targetMM <= eMM)
+            : (targetMM >= sMM || targetMM <= eMM);
+        if (hits && !seen.has(ev.name)) {
             seen.add(ev.name);
             result.push(ev);
         }
@@ -223,8 +228,11 @@ if (typeof Chart !== 'undefined') {
             Object.keys(ann).forEach(function (k) {
                 const r = ann[k] && ann[k].pvRange;
                 if (!r) return;
-                const x1 = xs.getPixelForValue(new Date(r.start).getTime());
-                const x2 = xs.getPixelForValue(new Date(r.end).getTime());
+                const toTs = function (d) {
+                    return new Date((d.indexOf('T') === -1 && d.indexOf(' ') === -1) ? d + 'T00:00:00' : d).getTime();
+                };
+                const x1 = xs.getPixelForValue(toTs(r.start));
+                const x2 = xs.getPixelForValue(toTs(r.end));
                 const y  = area.top + r.y;
                 ctx.strokeStyle = r.color;
                 ctx.lineWidth   = 2.5;
@@ -239,69 +247,74 @@ if (typeof Chart !== 'undefined') {
 // Builds Chart.js annotation objects for CHART_EVENTS visible in [visibleFrom, visibleTo].
 //   normalize  — when true, maps event dates to 2000 base year (for overlay charts).
 //   disabledIds — Set of event IDs to hide; pass new Set() to show all events.
-function buildChartAnnotations(visibleFrom, visibleTo, normalize, disabledIds) {
-    // Normalize date to base year 2000. Feb 29 is clamped to Feb 28 so that
+//   opts        — optional { maxYearOffset } when forecast axis extends into 2000+offset.
+function buildChartAnnotations(visibleFrom, visibleTo, normalize, disabledIds, opts) {
+    // Normalize date to base year (2000 + offset). Feb 29 is clamped to Feb 28 so
     // leap-year events and non-leap-year events of the same name don't both
-    // appear in February when years are overlaid on the shared 2000 axis.
-    const na = normalize ? function (d) {
+    // appear in February when years are overlaid on the shared axis.
+    const na = normalize ? function (d, yearOffset) {
         if (!d) return null;
-        const n = '2000' + d.slice(4);
-        return n === '2000-02-29' ? '2000-02-28' : n;
+        const yr = 2000 + (yearOffset || 0);
+        const n  = yr + d.slice(4);
+        return n.slice(4) === '-02-29' ? yr + '-02-28' : n;
     } : function (d) { return d; };
-    const skip = disabledIds || new Set();
+    const skip          = disabledIds || new Set();
+    const maxYearOffset = (normalize && opts && opts.maxYearOffset) ? Math.max(0, opts.maxYearOffset) : 0;
 
-    let visible = CHART_EVENTS.filter(function (ev) {
-        if (skip.has(ev.id)) return false;
-        const evEnd   = na(ev.instance_end || ev.instance_start);
-        const evStart = na(ev.instance_start);
-        if (visibleFrom && evEnd   < visibleFrom) return false;
-        if (visibleTo   && evStart > visibleTo)   return false;
-        return true;
-    });
+    const visible = [];
+    const seen    = new Set();
+    const minOff  = 0;
+    for (let off = minOff; off <= maxYearOffset; off++) {
+        CHART_EVENTS.forEach(function (ev) {
+            if (skip.has(ev.id)) return;
+            const startYear = parseInt(ev.instance_start.slice(0, 4), 10);
+            const endStr    = ev.instance_end || ev.instance_start;
+            const endSpan   = parseInt(endStr.slice(0, 4), 10) - startYear;
+            const evStart   = na(ev.instance_start, off);
+            const evEnd     = na(endStr, off + endSpan);
+            if (visibleFrom && evEnd   < visibleFrom) return;
+            if (visibleTo   && evStart > visibleTo)   return;
 
-    // When dates are normalized to year 2000, the same recurring event from different
-    // calendar years lands on the same axis position — deduplicate by (name + date).
-    if (normalize) {
-        const seen = new Set();
-        visible = visible.filter(function (ev) {
-            const key = ev.name + '|' + na(ev.instance_start) + '|' + na(ev.instance_end || ev.instance_start);
-            if (seen.has(key)) return false;
-            seen.add(key);
-            return true;
+            // Deduplicate recurring events that map onto the same axis date.
+            if (normalize) {
+                const key = ev.name + '|' + evStart + '|' + evEnd;
+                if (seen.has(key)) return;
+                seen.add(key);
+            }
+            visible.push({ ev: ev, start: evStart, end: evEnd, realEnd: ev.instance_end ? na(ev.instance_end, off + endSpan) : null });
         });
     }
     const compact = visible.length > 8;
 
     const totalDays     = (visibleFrom && visibleTo)
-        ? Math.max(1, (new Date(visibleTo) - new Date(visibleFrom)) / 86400000) : 365;
+        ? Math.max(1, (new Date(visibleTo + 'T00:00:00') - new Date(visibleFrom + 'T00:00:00')) / 86400000) : 365;
     const proximityDays = Math.max(3, Math.floor(totalDays * 0.04));
     const laneH         = compact ? 18 : 26;
     const baseY         = compact ?  4 : -4;
 
     const sorted = visible.slice().sort(function (a, b) {
-        return na(a.instance_start) < na(b.instance_start) ? -1 : 1;
+        return a.start < b.start ? -1 : 1;
     });
     const laneEnd = [];
     const yAdjOf  = [];
 
-    sorted.forEach(function (ev) {
-        const evStart = na(ev.instance_start);
-        const evEnd   = na(ev.instance_end || ev.instance_start);
-        let lane      = -1;
+    sorted.forEach(function (item) {
+        let lane = -1;
         for (let l = 0; l < laneEnd.length; l++) {
-            const gap = (new Date(evStart) - new Date(laneEnd[l])) / 86400000;
+            const gap = (new Date(item.start + 'T00:00:00') - new Date(laneEnd[l] + 'T00:00:00')) / 86400000;
             if (gap >= proximityDays) { lane = l; break; }
         }
         if (lane === -1) { lane = laneEnd.length; laneEnd.push(''); }
-        laneEnd[lane] = evEnd;
+        laneEnd[lane] = item.end;
         yAdjOf.push(baseY + lane * laneH);
     });
 
     const annotations = {};
-    sorted.forEach(function (ev, i) {
+    sorted.forEach(function (item, i) {
+        const ev    = item.ev;
         const color = ev.color || EVENT_COLOR;
-        const start = na(ev.instance_start);
-        const end   = na(ev.instance_end);
+        const start = item.start;
+        const end   = item.realEnd;
         const yAdj  = yAdjOf[i];
         const key   = 'evt-' + i;
         if (compact) {
@@ -424,8 +437,11 @@ function externalChartTooltip(context, state) {
     var dateLabel, normDate = null;
 
     if (isTime) {
-        dateLabel = new Date(first.parsed.x).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
-        normDate  = tsToDateStr(first.parsed.x);
+        var realPt = points.find(function (p) { return p.raw && p.raw.realDate; });
+        dateLabel = realPt
+            ? new Date(realPt.raw.realDate + 'T00:00:00').toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric' })
+            : new Date(first.parsed.x).toLocaleDateString('en-PH', { month: 'short', day: 'numeric' });
+        normDate = tsToDateStr(first.parsed.x);
     } else {
         // Category x-axis (bar charts): bucket label is whatever Chart.js stored
         dateLabel = chart.data.labels ? chart.data.labels[first.dataIndex] : '';

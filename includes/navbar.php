@@ -1,7 +1,7 @@
 <?php
 // includes/navbar.php
 // Shared top navigation bar for all post-data pages.
-// Requires BASE_URL constant and $userName variable (both set by each page's logic file).
+// Requires BASE_URL constant (set by each page's logic file).
 
 // Auto-detect which nav link is active based on the current file name.
 $_navFile = basename($_SERVER['PHP_SELF']);
@@ -18,7 +18,7 @@ $_navClass = function(string $keyword) use ($_navFile): string {
      TOP NAVBAR  (includes/navbar.php)
 ════════════════════════════════════════════ -->
 <header class="sticky top-0 z-50 border-b border-[#D2C8AE]" style="background:rgba(240,232,208,0.92);backdrop-filter:blur(10px);">
-    <div class="max-w-5xl mx-auto px-6 h-16 flex items-center justify-between">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 min-h-16 py-2.5 sm:py-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 
         <!-- Logo -->
         <div class="flex items-center gap-3">
@@ -28,10 +28,10 @@ $_navClass = function(string $keyword) use ($_navFile): string {
             <span class="text-[#261F0E] font-semibold">ProVendor</span>
         </div>
 
-        <!-- Nav links + user + logout -->
-        <div class="flex items-center gap-6">
+        <!-- Nav links + logout -->
+        <div class="flex items-center gap-3.5 sm:gap-6 flex-wrap">
 
-            <nav class="flex items-center gap-6">
+            <nav class="flex items-center gap-3.5 sm:gap-6">
                 <a href="<?php echo BASE_URL; ?>/pages/dashboard.view.php"
                    class="<?php echo $_navClass('dashboard'); ?>">Dashboard</a>
                 <a href="<?php echo BASE_URL; ?>/pages/forecast.view.php"
@@ -42,27 +42,19 @@ $_navClass = function(string $keyword) use ($_navFile): string {
                    class="<?php echo $_navClass('import'); ?>">Settings</a>
             </nav>
 
-            <!-- Divider -->
-            <div class="w-px h-4 bg-[#D2C8AE]" style="flex-shrink:0"></div>
-
-            <!-- User + Logout -->
-            <div class="flex items-center gap-3">
-                <span class="text-sm text-[#261F0E]" style="opacity:0.45; white-space:nowrap">
-                    <?php echo htmlspecialchars($userName ?? 'Account'); ?>
-                </span>
-                <button type="button"
-                        onclick="showConfirm({
-                            title:        'Log out?',
-                            message:      'You will be returned to the login page.',
-                            confirmText:  'Log out',
-                            confirmStyle: 'danger',
-                            onConfirm:    function(){ pvLogout(); }
-                        })"
-                        class="text-sm text-[#261F0E] border border-[#D2C8AE] rounded-lg px-3 py-1.5 hover:bg-[#D2C8AE] transition-colors"
-                        style="white-space:nowrap; opacity:0.75">
-                    Log out
-                </button>
-            </div>
+            <!-- Logout -->
+            <button type="button"
+                    onclick="showConfirm({
+                        title:        'Log out?',
+                        message:      'You will be returned to the login page.',
+                        confirmText:  'Log out',
+                        confirmStyle: 'danger',
+                        onConfirm:    function(){ pvLogout(); }
+                    })"
+                    class="text-sm text-[#261F0E] border border-[#D2C8AE] rounded-lg px-3 py-1.5 hover:bg-[#D2C8AE] transition-colors"
+                    style="white-space:nowrap; opacity:0.75">
+                Log out
+            </button>
 
         </div>
     </div>

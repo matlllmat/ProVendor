@@ -27,13 +27,14 @@ require_once __DIR__ . '/../includes/header.php';
 ════════════════════════════════════════════ -->
 <main class="max-w-5xl mx-auto px-6 py-8">
 
-    <!-- Page heading -->
-    <div class="mb-6">
-        <h1 class="text-2xl font-semibold text-[#261F0E] tracking-tight">Events &amp; Seasonality</h1>
-        <p class="events-subtitle">
-            Holidays, paydays, and custom events that influence product demand. Click any event to see its impact.
-        </p>
-    </div>
+    <?php
+    $mhPage      = 'Events';
+    $mhPageHint  = 'Holidays, paydays, and custom events that influence product demand. Click any event to see its impact.';
+    $mhStoreName = $user['store_name'] ?? '';
+    $mhOwnerName = $user['name']       ?? '';
+    $mhRightSlot = '';
+    require __DIR__ . '/../includes/masthead.php';
+    ?>
 
     <!-- ── How Confidence and Model Impact are worked out ─────────────────── -->
     <div class="prophet-methodology">
