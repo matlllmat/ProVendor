@@ -1,4 +1,5 @@
 <?php
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // Run: C:\xampp\php\php.exe tests/system_smoke.php
 // Full-schema import/history checks in a disposable database; no real store writes.
 ob_start();

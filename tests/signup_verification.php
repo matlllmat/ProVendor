@@ -1,4 +1,5 @@
 <?php
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 // Run: C:\xampp\php\php.exe tests/signup_verification.php
 // Uses a disposable database and an in-memory mail sender; never sends email.
 require __DIR__ . '/../config/db.php';
