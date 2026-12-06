@@ -17,3 +17,16 @@ config/mail.local.php
 __pycache__/
 *.py[cod]
 python/.venv/
+
+# Environment, dumps, credentials, keys, and logs
+.env
+.env.*
+deploy/env
+*.sql
+!config/schema.sql
+!config/migrations/*.sql
+*.local.php
+creds/
+*.log
+*.pem
+*.key

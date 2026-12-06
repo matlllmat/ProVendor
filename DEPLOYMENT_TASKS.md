@@ -128,7 +128,7 @@ Put this file in the project root. It is the single source of truth for the depl
 - **Do:** at the top: `if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }`. List scratch or debug files in the repo (for example `check_tw.php`, `phpinfo`, `*.bak`) and ask the human which to delete.
 - **Done when:** no test file can run over HTTP.
 
-### [ ] 1.10 .gitignore and secrets scan
+### [x] 1.10 .gitignore and secrets scan
 - **Do:** add `.env`, `*.sql`, `deploy/env`, `*.local.php`, `creds/`, `*.log`. Scan the git history for committed secrets (SMTP passwords, service-account JSON, DB passwords, `mail.local.php`). Report file names and commit IDs, **not values**. If anything is found, mark 👤 **rotate those secrets**.
 - **Done when:** the report is logged and `.gitignore` is updated.
 
@@ -209,6 +209,7 @@ Exact numbered commands for a fresh Ubuntu 24.04 arm64 VM: apt packages (php-fpm
 - 2026-12-07 (1.4b): `session_regenerate_id(true)` already present in `pages/login.logic.php:57` and `includes/signup_verification.php:115`. Updated `api/logout.php:14-21` to pass `samesite` in `setcookie()` options array. No custom session lifetime overrides found (defaults to `0` browser session).
 - 2026-12-07 (1.7): `pip download --only-binary=:all:` for Python 3.12 `aarch64` succeeded with 0 missing wheels (`prophet-1.5.0`, `numpy-2.5.5`, `pandas-3.1.2`, `scipy-1.18.1`, `cryptography-51.0.1`, `cmdstanpy-1.3.2` all have prebuilt `aarch64` / `py3-none-any` wheels). `x86_64` also has prebuilt `prophet-1.5.0` wheels. No source compilation needed on Ubuntu 24.04 arm64.
 - 2026-12-07 (1.9): Non-app files found: `AGENTS.md` (untracked AI notes), `CLAUDE.md`, `docs/CODEBASE_NOTES.md`, `tests/` (`signup_verification.php`, `system_smoke.php`, `signup_ui.test.cjs`, `SYSTEM_TEST_REPORT.md`, `analysis/*`, `fixtures/import/*`). No `check_tw.php`, `phpinfo`, `*.bak`, `*.old`, or `*.orig` found. Recommend keeping `tests/` and `docs/` in git (blocked by Caddyfile) and deciding whether to keep/remove `AGENTS.md`/`CLAUDE.md`.
+- 2026-12-07 (1.10): Full git history scan across all commits found 0 committed secrets (`SUSPICIOUS_FILENAMES: 0`, `PATTERN_HITS: 0`). Added `.env`, `.env.*`, `deploy/env`, `*.sql` (except `config/schema.sql` and `config/migrations/*.sql`), `*.local.php`, `creds/`, `*.log`, `*.pem`, `*.key` to `.gitignore`. Human still needs to confirm GitHub repo visibility (0.5).
 
 ## 9. STATUS LOG (append, newest at bottom)
 
@@ -228,3 +229,4 @@ Format: `YYYY-MM-DD | task | what changed | files | verified how | open issues`
 - 2026-12-07 | 1.5b-heartbeat | Confirmed cli/forecast_worker.php calls updateForecastJobProgress() before and after each product; added explicit updated_at = NOW() to markForecastJobRunning() and updateForecastJobProgress() in queries/job.query.php. | queries/job.query.php, DEPLOYMENT_TASKS.md | Tested with disposable job row backdated 60s and identical progress args; updated_at advanced cleanly + php -l. | none
 - 2026-12-07 | 1.8 | Hardened python/app.py: debug off by default (FLASK_DEBUG=1 via pv_env() only), bound to 127.0.0.1:5000, verified all 9 routes are PHP-used/health with no command exec or arbitrary file reads. | python/app.py, DEPLOYMENT_TASKS.md | Verified importable as app:app from python/ (debug=False), /health 200, and /console 404 without Werkzeug debugger. | none
 - 2026-12-07 | 1.9 | Added CLI-only 404 guards to tests/signup_verification.php and tests/system_smoke.php; inventoried non-app files (AGENTS.md, CLAUDE.md, docs/CODEBASE_NOTES.md, tests/*) without deleting anything. | tests/signup_verification.php, tests/system_smoke.php, DEPLOYMENT_TASKS.md | Verified HTTP GET to both test PHP files returns 404 and php -l passes. | Human to decide if any leftover doc/note files should be deleted.
+- 2026-12-07 | 1.10 | Updated .gitignore (.env, deploy/env, *.sql with schema/migrations exceptions, *.local.php, creds/, *.log, *.pem, *.key) and scanned full git history for secrets. | .gitignore, DEPLOYMENT_TASKS.md | Python git-history scan across all commits: 0 suspicious filenames and 0 secret pattern hits. | Confirm GitHub repo visibility (Task 0.5).
