@@ -98,7 +98,7 @@ Put this file in the project root. It is the single source of truth for the depl
 - Logout must destroy the session and expire the session cookie using the same cookie parameters (`path`, `domain`, `secure`, `httponly`, `samesite`).
 - Do not change session lifetime unless clearly broken; note anything odd under Decisions & Notes.
 
-### [ ] 1.5 Background forecast launcher
+### [x] 1.5 Background forecast launcher
 - **File:** `api/start_forecast_job.php`.
 - **Do:** keep the Windows branch. On Linux use `PHP_CLI_BIN` (default `/usr/bin/php`, **never** `PHP_BINARY`, which is php-fpm under FPM), `escapeshellarg()` on every argument, and `exec($cmd . ' > /dev/null 2>&1 &')`. The worker must read the same env file and write `cli/worker.log`. If spawning fails, report it through the existing job-status mechanism.
 - **Done when:** Windows behavior is unchanged and the Linux branch is reviewed for injection safety.
@@ -214,3 +214,4 @@ Format: `YYYY-MM-DD | task | what changed | files | verified how | open issues`
 - 2026-12-07 | 1.4 | Enabled session.use_strict_mode=1 and session_set_cookie_params (HttpOnly, SameSite=Lax, Secure on HTTPS/X-Forwarded-Proto/APP_FORCE_HTTPS=1). | config/bootstrap.php, DEPLOYMENT_TASKS.md | Verified Set-Cookie header over local HTTP (HttpOnly; SameSite=Lax) and simulated HTTPS via X-Forwarded-Proto (secure; HttpOnly; SameSite=Lax) + php -l. | none
 - 2026-12-07 | 1.3b | Verified email links (none; code-only), Location redirects, JS fallbacks, require_once on env.php, and special-char parsing (# = $ "); added APP_PUBLIC_URL to config keys. | DEPLOYMENT_TASKS.md | Grep checks + CLI parity test for pa#ss=word$x"y in PHP and Python. | none
 - 2026-12-07 | 1.4b | Confirmed session_regenerate_id(true) on login/signup; updated logout cookie expiration in api/logout.php to include samesite via options array. | api/logout.php, DEPLOYMENT_TASKS.md | Tested login/logout cookie flags in both APP_BASE_URL='/ProVendor' and '' over HTTP and simulated HTTPS + php -l. | none
+- 2026-12-07 | 1.5 | Refactored launcher into resolveForecastPhpBinary() and buildForecastWorkerCommand(); kept Windows popen branch, added Linux nohup/exec branch using PHP_CLI_BIN (default /usr/bin/php), escapeshellarg(), (int)$jobId, exec/executable checks, and existing hasActiveForecastJob() double-start guard. | api/start_forecast_job.php, DEPLOYMENT_TASKS.md | Printed Linux command string, verified Windows popen spawn with forecast_worker.php, verified missing-binary check and php -l; WSL not installed on host. | none
