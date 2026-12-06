@@ -72,7 +72,7 @@ Put this file in the project root. It is the single source of truth for the depl
 - **Do:** add `pv_env($key, $default = null)`: read the env file once (cached; skip `#` comments and blank lines; allow quoted values), then fall back to `getenv()`, then the default. Update `db.php` to use `DB_HOST/DB_NAME/DB_USER/DB_PASS` with the current local defaults (`localhost`, `provendor`, `root`, empty). Keep `utf8mb4` and set the PDO connection time zone: `SET time_zone = '+08:00'`.
 - **Done when:** with no env file the app connects exactly as before; with a test env file the values override (prove with a CLI snippet). The CLI worker also reads the file.
 
-### [ ] 1.2 Python config loader
+### [x] 1.2 Python config loader
 - **Files:** new `python/config_loader.py`; edit `python/app.py`, `python/sheets.py`, and `python/xlsx_to_csv.py` if it needs config.
 - **Do:** same env-file logic as 1.1. `app.py` DB dict reads the `DB_*` keys with the current local defaults and sets the connection time zone `+08:00` (`init_command`). `sheets.py` reads `GOOGLE_CREDS_PATH` (default `creds/service-account.json`).
 - **Done when:** the Flask service still starts locally with no env file.
@@ -196,3 +196,4 @@ Format: `YYYY-MM-DD | task | what changed | files | verified how | open issues`
 
 - 2026-12-06 | setup | Tracker created from the deployment-readiness report. No deployment code changed yet. | DEPLOYMENT_TASKS.md | n/a | none
 - 2026-12-06 | 1.1 | Added pv_env() config loader, updated db.php to read DB_* env keys and set +08:00 session time_zone, included env.php in bootstrap.php and cli/forecast_worker.php. | config/env.php, config/db.php, config/bootstrap.php, cli/forecast_worker.php, DEPLOYMENT_TASKS.md | CLI test script (no-env DB connect + +08:00 tz, temp env file override) and php -l on all 4 files. | none
+- 2026-12-06 | 1.2 | Added pv_env() Python config loader, updated app.py DB dict (+08:00 init_command) and sheets.py CREDS_PATH; xlsx_to_csv.py needs no config. | python/config_loader.py, python/app.py, python/sheets.py, DEPLOYMENT_TASKS.md | Verified PyMySQL +08:00 tz, temp env override, and Flask /health startup with no env file. | none

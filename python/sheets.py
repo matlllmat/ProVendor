@@ -30,12 +30,14 @@ import gspread
 import pandas as pd
 from flask import Blueprint, request, jsonify
 from gspread.utils import ValueRenderOption, DateTimeOption
+from config_loader import pv_env
 
 sheets_bp = Blueprint('sheets', __name__)
 
 # creds/ sits next to python/ in the project root. Kept out of git (.gitignore).
-CREDS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                          'creds', 'service-account.json')
+_DEFAULT_CREDS_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                                   'creds', 'service-account.json')
+CREDS_PATH = pv_env('GOOGLE_CREDS_PATH') or _DEFAULT_CREDS_PATH
 
 # Read-only: ProVendor never writes back to the owner's spreadsheet.
 SCOPES = [

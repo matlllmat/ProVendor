@@ -21,6 +21,7 @@ from prophet import Prophet
 from prophet.utilities import regressor_coefficients
 from scipy.stats import norm
 from datetime import date as date_cls
+from config_loader import pv_env
 from sheets import sheets_bp
 
 app = Flask(__name__)
@@ -36,10 +37,12 @@ logging.getLogger('prophet.plot').setLevel(logging.ERROR)
 
 # ── Database credentials (matches with config/db.php) ───────────────────────────
 DB = {
-    'host': 'localhost',
-    'user': 'root',
-    'password': '',
-    'database': 'provendor',
+    'host': pv_env('DB_HOST', 'localhost'),
+    'user': pv_env('DB_USER', 'root'),
+    'password': pv_env('DB_PASS', ''),
+    'database': pv_env('DB_NAME', 'provendor'),
+    'charset': 'utf8mb4',
+    'init_command': "SET time_zone = '+08:00'",
     'cursorclass': pymysql.cursors.DictCursor,
 }
 
