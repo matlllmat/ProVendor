@@ -55,7 +55,7 @@ function hasActiveForecastJob(PDO $pdo, int $userId): bool
 
 function markForecastJobRunning(PDO $pdo, int $jobId): void
 {
-    $pdo->prepare('UPDATE forecast_jobs SET status = "running" WHERE id = ?')->execute([$jobId]);
+    $pdo->prepare('UPDATE forecast_jobs SET status = "running", updated_at = NOW() WHERE id = ?')->execute([$jobId]);
 }
 
 // Called before and after each product so the pill can show progress. Touching
@@ -63,7 +63,7 @@ function markForecastJobRunning(PDO $pdo, int $jobId): void
 function updateForecastJobProgress(PDO $pdo, int $jobId, int $done, int $failed, ?string $currentProduct): void
 {
     $pdo->prepare(
-        'UPDATE forecast_jobs SET done = ?, failed = ?, current_product = ? WHERE id = ?'
+        'UPDATE forecast_jobs SET done = ?, failed = ?, current_product = ?, updated_at = NOW() WHERE id = ?'
     )->execute([$done, $failed, $currentProduct, $jobId]);
 }
 
