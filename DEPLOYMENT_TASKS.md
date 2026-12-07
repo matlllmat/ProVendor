@@ -85,18 +85,20 @@ Create these files. Everything must work on Windows, must not change the normal 
 - Confirm the session cookie gets the `Secure` flag when the request includes `X-Forwarded-Proto: https` (simulate with curl) and still works over plain HTTP.
 - Confirm there is no admin or debug page reachable without login.
 
-### [ ] D.3 👤 Demo data and account
+### [~] D.3 👤 Demo data and account
 - Decide whether to demo with the current `provendor` database or a copy. If the current database contains real people's emails or personal data, make a separate `provendor_demo` copy (the AI can write the commands) and point `DB_NAME` in `demo/demo.env` at it.
 - Make sure there is ONE ready-to-use demo login (email + password) that works without email codes. Do not share the sign-up flow in the demo.
 - Make sure the data shows well: a store with sales history and a recent forecast, so the calendar, graph and restock table all have content.
+- Partial: the local `provendor` database connects and has six existing accounts; masked emails and store names were shown to the user. Awaiting the user's account choice and decision about using current data or a copy. No accounts or database records were changed.
 
 ### [x] D.4 👤 Install cloudflared on the presenting laptop
 Install the Cloudflare tunnel program (`winget install --id Cloudflare.cloudflared`, or download from Cloudflare's docs). Check with `cloudflared --version`. No account is needed.
 
-### [ ] D.5 👤 Dry run, at least once, a day before
+### [~] D.5 👤 Dry run, at least once, a day before
 - Run `demo\start_demo.bat`. Open the `trycloudflare.com` link **on a phone using mobile data (not the same Wi-Fi)**.
 - Do the full walkthrough: login, Dashboard, Forecast (calendar and graph), run a forecast and time it, Events, Settings, logout.
 - Write down anything slow or broken in Decisions & Notes and tell the AI.
+- Partial: started the local services and quick tunnel; the requested public unauthenticated route, asset, redirect, and cookie checks passed. The phone-on-mobile-data check and logged-in walkthrough remain for the user.
 
 ### [ ] D.6 👤 Backups for the demo day
 - Record a 3 to 5 minute screen video of the full system working. Take screenshots of the key pages.
@@ -122,6 +124,7 @@ Install the Cloudflare tunnel program (`winget install --id Cloudflare.cloudflar
 - 2026-12-07 (1.10): Full git history scan across all commits found 0 committed secrets (`SUSPICIOUS_FILENAMES: 0`, `PATTERN_HITS: 0`). Added `.env`, `.env.*`, `deploy/env`, `*.sql` (except `config/schema.sql` and `config/migrations/*.sql`), `*.local.php`, `creds/`, `*.log`, `*.pem`, `*.key` to `.gitignore`. Human still needs to confirm GitHub repo visibility (0.5).
 - 2026-12-07 (GOAL CHANGE): The deployment goal changed to a ONE-TIME DEMO shown while presenting (revision, never revisited). The Oracle VM / Caddy / backup / monitoring plan (old Phases 0, 2, 3, 4, 5) was dropped. New plan: local run + Cloudflare quick tunnel + backup video (Phase D). Old content is in this file's git history. The `deploy/` folder is no longer needed; `demo/` replaces it.
 - 2026-12-07 (D.2): Safety checks passed with no fixes needed: 0 `EventSource`/SSE uses; 0 browser-facing `localhost`/`127.0.0.1`/`:5000`/`:8080` links; 4 overlapping requests on `php -S` completed in `0.011s` (note: `php -S` is single-threaded during synchronous Flask calls, Apache 8081 fallback documented in `demo/README_DEMO.md`); session cookie sets `Secure` on `X-Forwarded-Proto: https` and works on plain HTTP; all 7 protected pages return `302` when unauthenticated and `demo/router.php` returns `404` for internal/test paths.
+- 2026-12-07 (private test session): Scope is a private, non-final test for the user and team lead; nothing is published. Added `bind-address=127.0.0.1` to `C:\xampp\mysql\bin\my.ini` after user confirmation; MySQL and PHP-to-MySQL connectivity verified afterward.
 
 ## 5. STATUS LOG (append, newest at bottom)
 
@@ -146,3 +149,4 @@ Format: `YYYY-MM-DD | task | what changed | files | verified how | open issues`
 - 2026-12-07 | D.1 | Created demo/demo.env, demo/router.php (404 allow-list/deny-list), demo/start_demo.bat, demo/stop_demo.bat (selective process kill), and demo/README_DEMO.md (with Apache port 8081 fallback). | demo/demo.env, demo/router.php, demo/start_demo.bat, demo/stop_demo.bat, demo/README_DEMO.md, DEPLOYMENT_TASKS.md | Tested php -l on router.php, php -S with demo.env (/ -> 302 /pages/login.view.php, login 200, 14 blocked paths -> 404), and stop_demo.bat. | Full logged-in UI walkthrough + cloudflared tunnel awaits D.5 dry run.
 - 2026-12-07 | D.2 | Ran demo safety checks: SSE/EventSource grep (0), browser-host grep (0), HTTP vs X-Forwarded-Proto HTTPS cookie test, 4-way concurrent request test on php -S (0.011s), and unauthenticated 302 check on 7 protected pages. | DEPLOYMENT_TASKS.md | Grep + Python HTTP/concurrency test script against demo/router.php + demo/demo.env. | none
 - 2026-12-07 | D.4 | Installed Cloudflare cloudflared 2026.12.0. | DEPLOYMENT_TASKS.md | Ran the installed executable with --version successfully. | none
+- 2026-12-07 | private test (D.3-D.5) | Added the loopback-only MySQL bind setting after confirmation; verified MySQL and PHP database connectivity, started the demo services and quick tunnel, and completed the public no-login checks. | DEPLOYMENT_TASKS.md; C:\xampp\mysql\bin\my.ini (line 29) | `cloudflared --version`; TCP 3306 and PHP PDO connection; curl through the tunnel: `/` 302 to login, login 200, all login CSS/JS 200, Secure/HttpOnly/SameSite=Lax session cookie, seven protected paths 404. | User to choose an account and complete the phone/mobile-data login walkthrough; no account or database changes made.
