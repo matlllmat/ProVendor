@@ -1,8 +1,18 @@
-# ProVendor – Deployment Task Tracker (HANDOFF FILE)
+# ProVendor – Demo Task Tracker (HANDOFF FILE)
 
-Put this file in the project root. It is the single source of truth for the deployment work. Any AI or person can stop at any moment and the next one continues from here.
+Put this file in the project root. It is the single source of truth for the remaining work. Any AI or person can stop at any moment and the next one continues from here.
 
-**Goal:** run ProVendor online for free on ONE Ubuntu 24.04 (arm64) VM, for example Oracle Cloud Always Free: Caddy (HTTPS) + PHP-FPM + MariaDB + Flask/Prophet (gunicorn) on localhost. Server time zone is Asia/Manila.
+## GOAL (REVISED 2026-12-07)
+
+**One-time demo for the professors during a revision session. The team presents and the professors look while we present. The site will never be revisited afterwards.**
+
+So we do NOT build a permanent server. The plan is:
+- Run ProVendor on the presenting laptop (XAMPP MySQL + Flask + PHP built-in server).
+- Share it with a free public HTTPS link through a **Cloudflare quick tunnel** (`cloudflared`, no account needed).
+- Keep a backup: a screen recording, screenshots, and the same local copy running on `localhost`.
+- After the demo, stop the tunnel. Nothing stays online.
+
+**The full free-VM plan (Oracle + Caddy + backups + monitoring) was removed from this file because it is not needed for this goal.** It remains in the git history of this file if the goal ever changes. Do not work on server tasks.
 
 ---
 
@@ -10,199 +20,99 @@ Put this file in the project root. It is the single source of truth for the depl
 
 **Start of session**
 1. Read this whole file, then the **Status Log** at the bottom.
-2. **Reconcile:** before doing new work, check the repo for work that already exists (for example `config/env.php`, `python/smoke_prophet.py`, a `deploy/` folder). If a task is done in the code but not ticked here, verify it quickly, tick it, and add a log line.
-3. Work on the **first unchecked task whose dependencies are done**. One task at a time. Do not read the whole repo; only open the files the task names (and grep when told to).
+2. **Reconcile:** before new work, check the repo for work that already exists (for example a `demo/` folder). If a task is done in the code but not ticked, verify it quickly, tick it, and add a log line.
+3. Work on the **first unchecked task whose dependencies are done**. One task at a time. Open only the files the task names.
 
 **During a session**
-4. Do not change forecast logic, UI, or database data. Do not remove local XAMPP support: the app must still work locally **with no env file present**.
-5. Never print, log, or commit secrets (passwords, SMTP credentials, service-account JSON, dumps). In reports, give file names and line numbers, not values.
+4. Do not change forecast logic, UI, or database data. The app must still work locally on normal XAMPP with **no env file present**.
+5. Never print, log, or commit secrets (passwords, SMTP credentials, service-account JSON, dumps). Report file names and line numbers, not values.
 6. If a task's assumption does not match the real code, write it under **Decisions & Notes**, adapt, and continue. Do not silently skip.
 7. Ask the human only for tasks marked 👤.
 
-**After EACH task (do this before starting the next, your session can end at any time)**
+**After EACH task (before starting the next, your session can end at any time)**
 8. Tick the box `[x]` (or `[~]` if partly done).
 9. Append a Status Log entry: date, task ID, what changed, files touched, how it was verified, open issues.
 10. If git is available: work on branch `deploy-prep` and commit with `deploy: task X.Y – short description`. If you cannot run git, tell the human which files changed.
 
-**If you cannot finish a task**
-11. Mark it `[~]` and write exactly what is done, what remains, and which files are half-edited. Never leave a file in a broken state; revert it or finish it.
+**If you cannot finish a task:** mark it `[~]`, write exactly what is done and what remains, and never leave a file half-edited (revert or finish it).
 
 **If you are a small or limited-context model:** keep answers short, finish one task per session, and stop after logging.
 
-**Legend:** `[ ]` todo · `[~]` partial · `[x]` done · `[!]` blocked · 👤 human action · 🖥️ runs on the server
+**Legend:** `[ ]` todo · `[~]` partial · `[x]` done · `[!]` blocked · 👤 human action
 
 ---
 
-## 1. PROJECT FACTS (from the readiness report; no need to rediscover)
+## 1. PROJECT FACTS (still relevant for the demo)
 
-- **PHP:** Ubuntu 24.04 ships 8.3 (OK; dev machine uses 8.5). Install `php8.3-cli` explicitly alongside `php8.3-fpm` so `PHP_CLI_BIN` (`/usr/bin/php`) is present. Extensions used: pdo_mysql, mbstring, openssl, json, session, fileinfo, ctype, xml, zlib. `allow_url_fopen=On` is needed (`includes/flask_client.php`). Composer dependency: `phpmailer/phpmailer ^7.1`, so the server needs `composer install --no-dev`.
-- **Python:** dev machine runs 3.14; server will have 3.12 on aarch64. Prophet uses cmdstanpy 1.3.0 / CmdStan 2.39.0. Build tools (`build-essential`) may be needed.
-- **Flask service:** `python/app.py`, currently `localhost:5000` with `debug=True`. PHP calls it through `includes/flask_client.php` (`http://127.0.0.1:5000`).
-- **Forecast trigger:** manual from the UI: `api/start_forecast_job.php` starts `cli/forecast_worker.php`. A full run for 20 products takes about 13–18 s and roughly 250–400 MB RAM. No cron exists (daily cron is optional, Phase 5). The forecast worker is a child of the PHP-FPM service on Linux; restarting PHP-FPM while a forecast runs will kill it. The stale-job rule recovers from that.
-- **Database:** MariaDB 10.11, 16 tables, all InnoDB, `utf8mb4_general_ci`, 18 foreign keys, no views/triggers/procedures/events, about 24 MB. Schema: `config/schema.sql` plus `config/migrations/20261109_signup_otp.sql` and `20261109_store_setup.sql`.
-- **Export command (Windows, avoids the PowerShell UTF-16 problem):**
-  `C:\xampp\mysql\bin\mysqldump.exe -u root --single-transaction --routines --triggers --events --default-character-set=utf8mb4 --result-file=provendor_backup.sql provendor`
-  The dump contains user emails and password hashes: never commit it and keep it private.
-- **Hardcoded local values to remove:** `config/db.php` (localhost/root/empty password), `python/app.py` DB dict, `config/bootstrap.php` `BASE_URL='/ProVendor'`, `includes/flask_client.php` URL, `python/sheets.py` creds path (`creds/service-account.json`).
-- **Windows-only code (Linux blockers):** `api/start_forecast_job.php` (php.exe, `cmd /c start /B`) and `api/import_helpers.php` (`python/.venv/Scripts/python.exe`).
-- **Writable by www-data:** `uploads/` and `cli/worker.log`.
-- **Mail:** `includes/mailer.php` reads `SMTP_*` env vars or `config/mail.local.php`. Google Sheets needs `creds/service-account.json`.
-- **Time zone:** PHP uses Asia/Manila (`config/bootstrap.php`, `cli/forecast_worker.php`). MariaDB uses SYSTEM time, so connections must set `+08:00` to match (forecast windows start from "today").
-- **Security gaps:** no web-root protection for config/includes/cli/python/creds/tests/docs/uploads/queries/.git; `tests/*.php` can be hit over HTTP; session cookies lack Secure/HttpOnly/SameSite; Flask debug is on.
-- **Already verified:** 0 case-sensitivity mismatches in PHP includes.
-- **Config file convention:** one file outside the web root, `/etc/provendor/env`, `KEY=VALUE` lines (path overridable with `PROVENDOR_ENV_FILE`). PHP (web **and** CLI worker) and Python all read it. Do not rely on `getenv()` alone because PHP-FPM clears the environment.
+- **Stack:** PHP 8.x + MariaDB (XAMPP) + Flask/Prophet service (`python/app.py`, `127.0.0.1:5000`). PHP calls Flask through `includes/flask_client.php`.
+- **Forecast trigger:** manual from the UI: `api/start_forecast_job.php` starts `cli/forecast_worker.php` as a separate background process (Windows branch uses `popen`). A run for 20 products takes about 13–18 s. The UI polls `api/forecast_job_status.php`.
+- **Database:** `provendor`, 16 tables, about 24 MB. It stays on the laptop (localhost). It is never exposed through the tunnel.
+- **Config convention:** `pv_env($key, $default)` (PHP: `config/env.php`, Python: `python/config_loader.py`) reads a `KEY=VALUE` file named by `PROVENDOR_ENV_FILE` (default `/etc/provendor/env`), then real environment variables, then defaults. `APP_BASE_URL` may be empty (site at the domain root).
 - **Config keys:** `DB_HOST, DB_NAME, DB_USER, DB_PASS, APP_BASE_URL, APP_PUBLIC_URL, FLASK_BASE_URL, PHP_CLI_BIN, PYTHON_BIN, APP_FORCE_HTTPS, GOOGLE_CREDS_PATH, FLASK_DEBUG, SMTP_*`.
+- **HTTPS behind the tunnel:** the session cookie becomes `Secure` when the request carries `X-Forwarded-Proto: https` (done in task 1.4). Do NOT set `APP_FORCE_HTTPS=1` in demo mode, because the same copy must still work over plain `http://localhost`.
+- **Known demo limits:** Cloudflare quick tunnels have no uptime guarantee, allow up to 200 in-flight requests, do not support Server-Sent Events, and the public hostname changes every time the tunnel starts. Anyone who has the link can open the site while the tunnel runs.
+- **Sign-up / password reset send OTP emails** and need working SMTP. For the demo use an **existing account** (logging in with a password does not need email).
+- **Danger to avoid:** do NOT put the whole XAMPP Apache behind the tunnel. XAMPP also serves `/phpmyadmin`, and a default root MySQL account has no password. The demo must serve ONLY the ProVendor folder.
 
 ---
 
-## 2. PHASE 0 – Preparation (human)
+## 2. PHASE 1 – Code changes (DONE, details are in the Status Log)
 
-- [ ] 👤 **0.1** Create the Oracle Cloud account (cloud.oracle.com/free). Choose the home region carefully (cannot be changed). A card is needed for verification.
-- [ ] 👤 **0.2** Create a free subdomain (for example on duckdns.org) and note the name. It will point to the VM's public IP later.
-- [ ] 👤 **0.3** Choose an email sender for OTP/reset mails (SMTP host, port, user, password or app password). Keep the details private.
-- [ ] 👤 **0.4** Export the database with the command above. Keep the file private, not in git.
-- [ ] 👤 **0.5** Check whether the GitHub repo is private. If public, tell the AI before task 1.10.
-
----
-
-## 3. PHASE 1 – Code changes (AI, local, on branch `deploy-prep`)
-
-### [x] 1.1 PHP config loader
-- **Files:** new `config/env.php`; edit `config/db.php`; include from `config/bootstrap.php` and `cli/forecast_worker.php`.
-- **Do:** add `pv_env($key, $default = null)`: read the env file once (cached; skip `#` comments and blank lines; allow quoted values), then fall back to `getenv()`, then the default. Update `db.php` to use `DB_HOST/DB_NAME/DB_USER/DB_PASS` with the current local defaults (`localhost`, `provendor`, `root`, empty). Keep `utf8mb4` and set the PDO connection time zone: `SET time_zone = '+08:00'`.
-- **Done when:** with no env file the app connects exactly as before; with a test env file the values override (prove with a CLI snippet). The CLI worker also reads the file.
-
-### [x] 1.2 Python config loader
-- **Files:** new `python/config_loader.py`; edit `python/app.py`, `python/sheets.py`, and `python/xlsx_to_csv.py` if it needs config.
-- **Do:** same env-file logic as 1.1. `app.py` DB dict reads the `DB_*` keys with the current local defaults and sets the connection time zone `+08:00` (`init_command`). `sheets.py` reads `GOOGLE_CREDS_PATH` (default `creds/service-account.json`).
-- **Done when:** the Flask service still starts locally with no env file.
-
-### [x] 1.3 Base URL and hardcoded paths
-- **Files:** `config/bootstrap.php`, `includes/flask_client.php`, and every file found by grep.
-- **Do:** `BASE_URL` from `APP_BASE_URL` (default `/ProVendor` locally; an empty string must be valid for a root domain, so use "is set" not "is truthy"). `FLASK_BASE_URL` from env with default `http://127.0.0.1:5000`. **Grep PHP, JS, CSS and HTML for `/ProVendor`** (also `fetch(` and `href=` building paths) and replace hardcoded occurrences with `BASE_URL` or a value injected into the page for JS. Report the list.
-- **Done when:** no hardcoded `/ProVendor` remains outside defaults, and the app works locally under `/ProVendor`.
-
-### [x] 1.3b Base URL follow-up checks (search first, fix only what is broken, minimal edits; log results under Decisions & Notes)
-- **a)** Grep all PHP (including `includes/mailer.php` and any email templates) for `"http://"`, `"https://"`, `"localhost"`, `"HTTP_HOST"`, `"SERVER_NAME"`, `"REQUEST_SCHEME"`. Check how absolute links in OTP and password-reset emails are built. They must use an absolute URL from a new config key `APP_PUBLIC_URL` (for example `https://yourname.duckdns.org`), defaulting to current local behavior. Add `APP_PUBLIC_URL` to the config key list in section 1 and to `deploy/env.example` when that exists.
-- **b)** Grep for `header('Location: ' . BASE_URL)` cases where the target is `BASE_URL` alone or ends without a path. With an empty `BASE_URL` these must still redirect to `'/'`. Fix them.
-- **c)** Grep all JS (including inline JS in `.php` views) for `"|| '/ProVendor'"` and any fallback that treats an empty base path as falsy.
-- **d)** Confirm every include of `config/env.php` uses `require_once` so `pv_env()` is never declared twice. Also test that one value containing `#` `=` `$` and a double quote (for example `pa#ss=word"x`) is read identically by `config/env.php` and `python/config_loader.py` when written in double quotes; report any difference.
-
-### [x] 1.4 Session cookie security
-- **File:** `config/bootstrap.php`.
-- **Do:** before `session_start()`: `session_set_cookie_params(['httponly'=>true,'samesite'=>'Lax','secure'=>$isHttps])` plus `session.use_strict_mode=1`. `$isHttps` is true if `$_SERVER['HTTPS']` is on, or `X-Forwarded-Proto` is `https`, or `APP_FORCE_HTTPS=1`.
-- **Done when:** login still works over plain HTTP locally; cookie flags are correct when HTTPS is simulated.
-
-### [x] 1.4b Session follow-up
-- Call `session_regenerate_id(true)` after a successful login and after signup verification that logs the user in. Show where; add if missing.
-- Logout must destroy the session and expire the session cookie using the same cookie parameters (`path`, `domain`, `secure`, `httponly`, `samesite`).
-- Do not change session lifetime unless clearly broken; note anything odd under Decisions & Notes.
-
-### [x] 1.5 Background forecast launcher
-- **File:** `api/start_forecast_job.php`.
-- **Do:** keep the Windows branch. On Linux use `PHP_CLI_BIN` (default `/usr/bin/php`, **never** `PHP_BINARY`, which is php-fpm under FPM), `escapeshellarg()` on every argument, and `exec($cmd . ' > /dev/null 2>&1 &')`. The worker must read the same env file and write `cli/worker.log`. If spawning fails, report it through the existing job-status mechanism.
-- **Done when:** Windows behavior is unchanged and the Linux branch is reviewed for injection safety.
-
-### [x] 1.5b Forecast job guard follow-up
-- Look at `hasActiveForecastJob()` and the `forecast_jobs` table. If a job whose status is `queued`/`running` has no recent activity (`started_at` or `updated_at` older than 10 minutes), treat it as stale: mark it failed with a clear message (for example "Timed out or interrupted") and allow a new job. Use existing columns; if no usable timestamp column exists, report instead of changing the schema.
-- Add a note to section 1 (Project facts): "The forecast worker is a child of the PHP-FPM service on Linux; restarting PHP-FPM while a forecast runs will kill it. The stale-job rule recovers from that." and a note that the server needs the `php-cli` package (`php8.3-cli`) for `PHP_CLI_BIN`.
-- Test the stale rule locally by inserting a fake old running job row for a test user, then clearing it afterward. Do not touch real data.
-
-### [x] 1.6 XLSX converter path
-- **File:** `api/import_helpers.php`.
-- **Do:** pick the Python binary in this order: `PYTHON_BIN`, then `python/.venv/bin/python` on Linux, then the Windows `Scripts/python.exe`. If the binary or `openpyxl` is missing, return a clear user-facing error.
-- **Done when:** both OS paths are handled and the error path is reviewed.
-
-### [x] 1.7 Requirements and Prophet smoke test
-- **Files:** `python/requirements.txt`; new `python/smoke_prophet.py`.
-- **Do:** make `requirements.txt` a valid pip file. Starting list from the dev machine (versions came from Python 3.14, so relax to `>=` ranges where they may not exist on Python 3.12 or aarch64): Flask 3.1.3, Werkzeug 3.1.8, Jinja2 3.1.6, gunicorn 23.0.0, pandas 3.0.5, numpy 2.5.2, scipy 1.18.1, PyMySQL 1.2.0, cryptography 50.0.1, prophet 1.4.0, cmdstanpy 1.3.0, stanio 0.5.1, holidays 0.103, tzdata 2026.3, gspread 6.2.1, google-auth 2.57.1, google-auth-oauthlib 1.4.1, requests 2.34.2, openpyxl 3.1.5, defusedxml 0.7.1. `smoke_prophet.py` connects to nothing: fit Prophet on 2 years of synthetic daily data, forecast 30 days, print `OK`, elapsed seconds, and peak memory.
-- **Done when:** the file is pip-valid and the script runs locally (or is reviewed if Prophet cannot run in this environment).
-
-### [x] 1.8 Flask hardening
-- **File:** `python/app.py`.
-- **Do:** debug off by default (only via `FLASK_DEBUG=1`), bind `127.0.0.1:5000`, and keep it importable by gunicorn as `app:app` from the `python/` folder.
-- **Done when:** local dev still works and no debugger is exposed by default.
-
-### [x] 1.9 Test guards and leftovers
-- **Files:** every `tests/*.php`.
-- **Do:** at the top: `if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }`. List scratch or debug files in the repo (for example `check_tw.php`, `phpinfo`, `*.bak`) and ask the human which to delete.
-- **Done when:** no test file can run over HTTP.
-
-### [x] 1.10 .gitignore and secrets scan
-- **Do:** add `.env`, `*.sql`, `deploy/env`, `*.local.php`, `creds/`, `*.log`. Scan the git history for committed secrets (SMTP passwords, service-account JSON, DB passwords, `mail.local.php`). Report file names and commit IDs, **not values**. If anything is found, mark 👤 **rotate those secrets**.
-- **Done when:** the report is logged and `.gitignore` is updated.
-
-### [ ] 1.11 Local regression check
-- **Do (human can do this):** with **no env file** on XAMPP: sign up or log in, open Dashboard/Forecast/Events/Settings, import a CSV, run a forecast, open the calendar and graph. Log the result.
-- **Done when:** everything behaves as before.
+- [x] 1.1 PHP config loader · [x] 1.2 Python config loader · [x] 1.3 Base URL / hardcoded paths (+ 1.3b follow-ups)
+- [x] 1.4 Session cookie security (+ 1.4b) · [x] 1.5 Linux-safe forecast launcher (+ 1.5b stale-job guard and heartbeat)
+- [x] 1.6 XLSX converter path · [x] 1.7 Requirements + Prophet smoke test · [x] 1.8 Flask hardening
+- [x] 1.9 Test guards + leftovers list · [x] 1.10 .gitignore + secrets scan (0 secrets found)
+- [ ] 👤 **1.11 Local regression check.** On normal XAMPP with **no env file**: log in, open Dashboard / Forecast (calendar and graph) / Events / Settings, import a CSV, run a forecast. Tell the AI the result so it can log it. **Done when** everything behaves as before.
 
 ---
 
-## 4. PHASE 2 – Deploy files (AI) in `deploy/`
+## 3. PHASE D – Demo setup
 
-### [ ] 2.1 `deploy/env.example`
-All config keys with placeholder values and comments. No real secrets.
+### [x] D.1 Demo launcher folder `demo/` (AI)
+Create these files. Everything must work on Windows, must not change the normal XAMPP setup, and must not contain secrets.
+- **`demo/demo.env`**: `APP_BASE_URL=` (empty on purpose), `DB_HOST=127.0.0.1`, `DB_NAME=provendor`, `DB_USER=root`, `DB_PASS=` (empty, same as local XAMPP today), `FLASK_BASE_URL=http://127.0.0.1:5000`. No other secrets.
+- **`demo/router.php`**: router script for the PHP built-in server. Return **404** for these paths: `config`, `includes`, `cli`, `python`, `creds`, `tests`, `docs`, `uploads`, `queries`, `vendor`, `deploy`, `demo`, `notes`, `.git`, any dotfile, `*.sql`, `*.log`, `*.md`, `*.lock`, `composer.*`, `AGENTS.md`, `CLAUDE.md`. Everything else: `return false` so the file is served normally. Map `/` to the login/landing entry page (find the correct one first).
+- **`demo/start_demo.bat`**: (1) check that MySQL answers on 127.0.0.1:3306, otherwise print "Start MySQL in the XAMPP control panel" and stop; (2) set `PROVENDOR_ENV_FILE` to the full path of `demo\demo.env`; (3) start Flask (use `python\.venv` if it exists, else system `python`) in its own window; (4) start `php -S 127.0.0.1:8080 -t <project root> demo\router.php` in its own window, using the XAMPP PHP if `php` is not on PATH; (5) start `cloudflared tunnel --url http://127.0.0.1:8080` in its own window and tell the user to copy the `https://….trycloudflare.com` address; (6) print the local fallback address `http://localhost:8080`. Use `%~dp0` paths so it works from any folder.
+- **`demo/stop_demo.bat`**: stop the three processes it started (php, python/Flask, cloudflared) without killing unrelated ones if possible, and say so if it cannot be selective.
+- **`demo/README_DEMO.md`**: step-by-step instructions in plain language for the presenters (install, start, test, what to do if something fails, how to stop).
+- **Done when:** running `start_demo.bat` locally serves the app at `http://localhost:8080` with login, dashboard, forecast page and one forecast run all working, and `/config/db.php`, `/.git/config`, `/python/app.py`, `/includes/`, `/uploads/` and `/demo/demo.env` return 404.
+- **If `php -S` feels too slow** (it handles one request at a time) in the dry run, document an alternative in README_DEMO.md: an XAMPP Apache **VirtualHost on port 8081** whose DocumentRoot is the project folder only, with the same paths denied, and point the tunnel at that port. Do not expose Apache's default site.
 
-### [ ] 2.2 `deploy/Caddyfile`
-- Automatic HTTPS for the DuckDNS name; `php_fastcgi` to `unix//run/php/php8.3-fpm.sock`.
-- **Allow-list**: serve only the folders and entry files the app needs (`pages`, `api`, `assets`, and the login/index entry files; find them first). Return 404 for everything else.
-- Explicitly deny: dotfiles, `.git`, `*.sql`, `*.log`, `*.md`, `composer.*`, `config`, `includes`, `cli`, `python`, `creds`, `tests`, `docs`, `uploads`, `queries`, `vendor`. `uploads/` is never served.
-- Security headers (HSTS, `X-Content-Type-Options`, `X-Frame-Options`); request body limit matching PHP upload limits.
+### [ ] D.2 Demo safety checks (AI, read-only, then fix only what is broken)
+- Grep JS and PHP for `EventSource` or any Server-Sent Events use (unsupported by quick tunnels). Report.
+- Confirm the forecast page works when several requests overlap (calendar + graph + job status polling) on `php -S`; report any request that blocks.
+- Confirm nothing in the pages links to `localhost`, `127.0.0.1` or a hardcoded host that a professor's browser could not reach.
+- Confirm the session cookie gets the `Secure` flag when the request includes `X-Forwarded-Proto: https` (simulate with curl) and still works over plain HTTP.
+- Confirm there is no admin or debug page reachable without login.
 
-### [ ] 2.3 `deploy/php-provendor.ini`
-`display_errors=Off`, `log_errors=On`, `date.timezone=Asia/Manila`, `allow_url_fopen=On`, `upload_max_filesize` and `post_max_size` matching the largest upload the code expects (find it in `api/detect.php` and the import page), and a sensible `max_execution_time`.
+### [ ] D.3 👤 Demo data and account
+- Decide whether to demo with the current `provendor` database or a copy. If the current database contains real people's emails or personal data, make a separate `provendor_demo` copy (the AI can write the commands) and point `DB_NAME` in `demo/demo.env` at it.
+- Make sure there is ONE ready-to-use demo login (email + password) that works without email codes. Do not share the sign-up flow in the demo.
+- Make sure the data shows well: a store with sales history and a recent forecast, so the calendar, graph and restock table all have content.
 
-### [ ] 2.4 `deploy/provendor-gunicorn.service`
-systemd unit: `User=www-data`, `WorkingDirectory=<app>/python`, gunicorn bound to `127.0.0.1:5000`, 2 workers, timeout 180 s or more, `Environment=PROVENDOR_ENV_FILE=/etc/provendor/env`, `Restart=always`. Make sure the temp directory is writable by www-data (CmdStan writes temp files).
+### [ ] D.4 👤 Install cloudflared on the presenting laptop
+Install the Cloudflare tunnel program (`winget install --id Cloudflare.cloudflared`, or download from Cloudflare's docs). Check with `cloudflared --version`. No account is needed.
 
-### [ ] 2.5 `deploy/backup.sh`
-Nightly `mysqldump --single-transaction`, gzip, keep 7 days, folder mode 700 and files 600, DB credentials read from the env file (never typed into the script). Include the cron line for 02:00 Asia/Manila.
+### [ ] D.5 👤 Dry run, at least once, a day before
+- Run `demo\start_demo.bat`. Open the `trycloudflare.com` link **on a phone using mobile data (not the same Wi-Fi)**.
+- Do the full walkthrough: login, Dashboard, Forecast (calendar and graph), run a forecast and time it, Events, Settings, logout.
+- Write down anything slow or broken in Decisions & Notes and tell the AI.
 
-### [ ] 2.6 `deploy/DEPLOY.md`
-Exact numbered commands for a fresh Ubuntu 24.04 arm64 VM: apt packages (php-fpm and extensions, mariadb-server, python3.12-venv, build-essential, composer, git), MariaDB secure setup, create the database and a **non-root DB user**, import the schema (or the dump via `--result-file`/`mysql < file`, never shell redirection from PowerShell), `timedatectl set-timezone Asia/Manila`, add swap (2 GB), clone the repo, `composer install --no-dev`, permissions (www-data writes only `uploads/` and `cli/worker.log`), create `/etc/provendor/env` (mode 640, group www-data), venv + pip + the smoke test, enable gunicorn, Caddy + DuckDNS, **opening ports 80/443 in BOTH Oracle's network security list AND the VM firewall**, SMTP test, update procedure (`git pull` + restart), rollback, and where logs live.
+### [ ] D.6 👤 Backups for the demo day
+- Record a 3 to 5 minute screen video of the full system working. Take screenshots of the key pages.
+- Keep the local copy ready on `http://localhost:8080` as the fallback if the link fails.
+- Keep a phone hotspot ready in case the venue Wi-Fi blocks the tunnel.
 
----
-
-## 5. PHASE 3 – Server setup (human runs, AI guides; follow `deploy/DEPLOY.md`)
-
-- [ ] 👤🖥️ **3.1** Create the VM (Ubuntu 24.04 aarch64, VM.Standard.A1.Flex, 2 OCPU / 12 GB, 50 GB boot volume, public IPv4, SSH key saved safely). Add a billing budget alert.
-- [ ] 👤🖥️ **3.2** Open ports 80 and 443 in the Oracle security list **and** the VM firewall; point the DuckDNS name to the VM IP.
-- [ ] 👤🖥️ **3.3** Install packages, set time zone to Asia/Manila, add swap.
-- [ ] 👤🖥️ **3.4** Set up MariaDB, create the app user, import the schema or dump.
-- [ ] 👤🖥️ **3.5** Clone the repo (branch `deploy-prep` or `main` after merge), run `composer install --no-dev`, set permissions.
-- [ ] 👤🖥️ **3.6** Create `/etc/provendor/env` with real values (never commit).
-- [ ] 👤🖥️ **3.7** Create the Python venv, `pip install -r requirements.txt`, run `smoke_prophet.py`. **If Prophet fails on ARM, stop, log the error under Decisions & Notes, and choose a fallback before continuing.**
-- [ ] 👤🖥️ **3.8** Install the PHP-FPM settings file and restart PHP-FPM.
-- [ ] 👤🖥️ **3.9** Enable and start the gunicorn service; check it answers on 127.0.0.1:5000.
-- [ ] 👤🖥️ **3.10** Install the Caddyfile, restart Caddy, confirm HTTPS works.
-- [ ] 👤🖥️ **3.11** Send a test email (sign-up OTP).
-
----
-
-## 6. PHASE 4 – Go-live verification (log every result)
-
-- [ ] Sign-up with OTP email, login, logout, password reset.
-- [ ] Import a CSV and an .xlsx file; run a forecast; Dashboard, Forecast (calendar and graph), Events and Settings all load.
-- [ ] Hidden paths return 404 (not 403/200): `/config/db.php`, `/.git/config`, `/includes/`, `/python/app.py`, `/tests/`, `/uploads/`, `/composer.json`, `/deploy/`.
-- [ ] Port 5000 and 3306 are **not** reachable from outside the VM (test from your own PC).
-- [ ] Session cookie has Secure, HttpOnly, SameSite=Lax (browser dev tools).
-- [ ] Time check: `date` shows Manila time, and `SELECT NOW();` through the app's connection matches.
-- [ ] Backup script ran once; a test restore into a scratch database works.
-- [ ] Reboot the VM: Caddy, PHP-FPM, MariaDB and gunicorn all come back by themselves.
-- [ ] Update procedure tested once (`git pull` + restart).
+### [ ] D.7 👤 Demo-day checklist
+- Laptop plugged in; sleep and screen-off disabled in Windows power settings; Windows firewall prompts allowed.
+- Start MySQL in XAMPP (Apache is not needed), then run `start_demo.bat`. Copy the new link (it changes every start) and test it on a phone.
+- Optional: restrict who can open the link with `--allowed-mail` (visitors enter a one-time code sent to their email). This is more secure but slower for the professors, so decide beforehand.
+- Present. If the link fails, switch to `localhost`, then to the video.
+- Afterwards run `stop_demo.bat` and close the tunnel window. The link stops working when the tunnel process stops.
 
 ---
 
-## 7. PHASE 5 – Later / optional
-
-- [ ] Daily forecast cron at 09:00 Asia/Manila (calls the same CLI worker).
-- [ ] Uptime monitor (free service), `fail2ban`, automatic security updates.
-- [ ] Copy backups off the VM (object storage or another machine).
-- [ ] Fallback plan if the Oracle VM is lost or Prophet cannot run: run from a home PC with a free Cloudflare Tunnel.
-
----
-
-## 8. DECISIONS & NOTES (append, newest at bottom)
+## 4. DECISIONS & NOTES (append, newest at bottom)
 
 - 2026-12-07: Prior prompt had no (a)-(d) Task 1.3 follow-up list; Task 1.3 save point (`b011b02`) was already clean and committed on `deploy-prep`.
 - 2026-12-07 (1.3b): (a) OTP & password-reset emails send 6-digit codes, no absolute links in `includes/mailer.php` or email templates; added `APP_PUBLIC_URL` to section 1 config keys (will also go in `deploy/env.example`). (b) All `header('Location: ' . BASE_URL . ...)` calls already append a `/...` path; none redirect to bare `BASE_URL`. (c) 0 `|| '/ProVendor'` fallbacks found. (d) All 4 `config/env.php` includes use `require_once`; `"pa#ss=word$x\"y"` reads identically in PHP and Python.
@@ -210,8 +120,9 @@ Exact numbered commands for a fresh Ubuntu 24.04 arm64 VM: apt packages (php-fpm
 - 2026-12-07 (1.7): `pip download --only-binary=:all:` for Python 3.12 `aarch64` succeeded with 0 missing wheels (`prophet-1.5.0`, `numpy-2.5.5`, `pandas-3.1.2`, `scipy-1.18.1`, `cryptography-51.0.1`, `cmdstanpy-1.3.2` all have prebuilt `aarch64` / `py3-none-any` wheels). `x86_64` also has prebuilt `prophet-1.5.0` wheels. No source compilation needed on Ubuntu 24.04 arm64.
 - 2026-12-07 (1.9): Non-app files found: `AGENTS.md` (untracked AI notes), `CLAUDE.md`, `docs/CODEBASE_NOTES.md`, `tests/` (`signup_verification.php`, `system_smoke.php`, `signup_ui.test.cjs`, `SYSTEM_TEST_REPORT.md`, `analysis/*`, `fixtures/import/*`). No `check_tw.php`, `phpinfo`, `*.bak`, `*.old`, or `*.orig` found. Recommend keeping `tests/` and `docs/` in git (blocked by Caddyfile) and deciding whether to keep/remove `AGENTS.md`/`CLAUDE.md`.
 - 2026-12-07 (1.10): Full git history scan across all commits found 0 committed secrets (`SUSPICIOUS_FILENAMES: 0`, `PATTERN_HITS: 0`). Added `.env`, `.env.*`, `deploy/env`, `*.sql` (except `config/schema.sql` and `config/migrations/*.sql`), `*.local.php`, `creds/`, `*.log`, `*.pem`, `*.key` to `.gitignore`. Human still needs to confirm GitHub repo visibility (0.5).
+- 2026-12-07 (GOAL CHANGE): The deployment goal changed to a ONE-TIME DEMO shown while presenting (revision, never revisited). The Oracle VM / Caddy / backup / monitoring plan (old Phases 0, 2, 3, 4, 5) was dropped. New plan: local run + Cloudflare quick tunnel + backup video (Phase D). Old content is in this file's git history. The `deploy/` folder is no longer needed; `demo/` replaces it.
 
-## 9. STATUS LOG (append, newest at bottom)
+## 5. STATUS LOG (append, newest at bottom)
 
 Format: `YYYY-MM-DD | task | what changed | files | verified how | open issues`
 
@@ -224,9 +135,11 @@ Format: `YYYY-MM-DD | task | what changed | files | verified how | open issues`
 - 2026-12-07 | 1.4b | Confirmed session_regenerate_id(true) on login/signup; updated logout cookie expiration in api/logout.php to include samesite via options array. | api/logout.php, DEPLOYMENT_TASKS.md | Tested login/logout cookie flags in both APP_BASE_URL='/ProVendor' and '' over HTTP and simulated HTTPS + php -l. | none
 - 2026-12-07 | 1.5 | Refactored launcher into resolveForecastPhpBinary() and buildForecastWorkerCommand(); kept Windows popen branch, added Linux nohup/exec branch using PHP_CLI_BIN (default /usr/bin/php), escapeshellarg(), (int)$jobId, exec/executable checks, and existing hasActiveForecastJob() double-start guard. | api/start_forecast_job.php, DEPLOYMENT_TASKS.md | Printed Linux command string, verified Windows popen spawn with forecast_worker.php, verified missing-binary check and php -l; WSL not installed on host. | none
 - 2026-12-07 | 1.5b | Verified queries/job.query.php already enforces FORECAST_JOB_STALE_SECONDS=300 (stricter than 10 min) on updated_at in getLatestForecastJob()/hasActiveForecastJob(); added php8.3-cli and PHP-FPM child-process recovery notes to section 1. | DEPLOYMENT_TASKS.md | Inserted and aged a disposable running job row past 11 min, verified hasActiveForecastJob() flipped it to failed and returned false, then deleted test rows. | none
-- 2026-12-07 | 1.6 | Updated convertWorkbookToCsv() with resolveXlsxPythonBinary() (PYTHON_BIN -> .venv/bin/python -> .venv/Scripts/python.exe), buildXlsxConvertCommand() (escapeshellarg + Linux timeout 60), MAX_IMPORT_BYTES check, proc_open 60s timeout, error_log on missing binary/openpyxl, and temp file cleanup on failure/completion. | api/import_helpers.php, DEPLOYMENT_TASKS.md | Verified php -l, printed Linux command string, tested missing-binary and missing-openpyxl error paths + temp cleanup. | Real .xlsx conversion not run locally because python/.venv and openpyxl are not installed on this Windows host (covered in 1.7 / Phase 3).
+- 2026-12-07 | 1.6 | Updated convertWorkbookToCsv() with resolveXlsxPythonBinary() (PYTHON_BIN -> .venv/bin/python -> .venv/Scripts/python.exe), buildXlsxConvertCommand() (escapeshellarg + Linux timeout 60), MAX_IMPORT_BYTES check, proc_open 60s timeout, error_log on missing binary/openpyxl, and temp file cleanup on failure/completion. | api/import_helpers.php, DEPLOYMENT_TASKS.md | Verified php -l, printed Linux command string, tested missing-binary and missing-openpyxl error paths + temp cleanup. | Real .xlsx conversion not run locally because python/.venv and openpyxl are not installed on this Windows host.
 - 2026-12-07 | 1.7 | Created pinned python/requirements.lock, range-based python/requirements.txt, offline python/smoke_prophet.py, and python/check_imports.py; ran Python 3.12 aarch64 and x86_64 wheel checks. | python/requirements.txt, python/requirements.lock, python/smoke_prophet.py, python/check_imports.py, DEPLOYMENT_TASKS.md | smoke_prophet.py passed (OK elapsed=2.04s); check_imports.py reported 17 OK / 2 MISSING locally (openpyxl, defusedxml); pip download --only-binary=:all: passed for all packages on cp312 aarch64 and prophet on cp312 x86_64 (temp wheels deleted). | none
 - 2026-12-07 | 1.5b-heartbeat | Confirmed cli/forecast_worker.php calls updateForecastJobProgress() before and after each product; added explicit updated_at = NOW() to markForecastJobRunning() and updateForecastJobProgress() in queries/job.query.php. | queries/job.query.php, DEPLOYMENT_TASKS.md | Tested with disposable job row backdated 60s and identical progress args; updated_at advanced cleanly + php -l. | none
 - 2026-12-07 | 1.8 | Hardened python/app.py: debug off by default (FLASK_DEBUG=1 via pv_env() only), bound to 127.0.0.1:5000, verified all 9 routes are PHP-used/health with no command exec or arbitrary file reads. | python/app.py, DEPLOYMENT_TASKS.md | Verified importable as app:app from python/ (debug=False), /health 200, and /console 404 without Werkzeug debugger. | none
 - 2026-12-07 | 1.9 | Added CLI-only 404 guards to tests/signup_verification.php and tests/system_smoke.php; inventoried non-app files (AGENTS.md, CLAUDE.md, docs/CODEBASE_NOTES.md, tests/*) without deleting anything. | tests/signup_verification.php, tests/system_smoke.php, DEPLOYMENT_TASKS.md | Verified HTTP GET to both test PHP files returns 404 and php -l passes. | Human to decide if any leftover doc/note files should be deleted.
-- 2026-12-07 | 1.10 | Updated .gitignore (.env, deploy/env, *.sql with schema/migrations exceptions, *.local.php, creds/, *.log, *.pem, *.key) and scanned full git history for secrets. | .gitignore, DEPLOYMENT_TASKS.md | Python git-history scan across all commits: 0 suspicious filenames and 0 secret pattern hits. | Confirm GitHub repo visibility (Task 0.5).
+- 2026-12-07 | 1.10 | Updated .gitignore (.env, deploy/env, *.sql with schema/migrations exceptions, *.local.php, creds/, *.log, *.pem, *.key) and scanned full git history for secrets. | .gitignore, DEPLOYMENT_TASKS.md | Python git-history scan across all commits: 0 suspicious filenames and 0 secret pattern hits. | Confirm GitHub repo visibility.
+- 2026-12-07 | goal change | Tracker rewritten for a one-time demo (local run + Cloudflare quick tunnel). Old server phases removed; Phase D added. | DEPLOYMENT_TASKS.md | n/a | none
+- 2026-12-07 | D.1 | Created demo/demo.env, demo/router.php (404 allow-list/deny-list), demo/start_demo.bat, demo/stop_demo.bat (selective process kill), and demo/README_DEMO.md (with Apache port 8081 fallback). | demo/demo.env, demo/router.php, demo/start_demo.bat, demo/stop_demo.bat, demo/README_DEMO.md, DEPLOYMENT_TASKS.md | Tested php -l on router.php, php -S with demo.env (/ -> 302 /pages/login.view.php, login 200, 14 blocked paths -> 404), and stop_demo.bat. | Full logged-in UI walkthrough + cloudflared tunnel awaits D.5 dry run.
