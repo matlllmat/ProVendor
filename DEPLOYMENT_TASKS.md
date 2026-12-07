@@ -90,7 +90,7 @@ Create these files. Everything must work on Windows, must not change the normal 
 - Make sure there is ONE ready-to-use demo login (email + password) that works without email codes. Do not share the sign-up flow in the demo.
 - Make sure the data shows well: a store with sales history and a recent forecast, so the calendar, graph and restock table all have content.
 
-### [ ] D.4 👤 Install cloudflared on the presenting laptop
+### [x] D.4 👤 Install cloudflared on the presenting laptop
 Install the Cloudflare tunnel program (`winget install --id Cloudflare.cloudflared`, or download from Cloudflare's docs). Check with `cloudflared --version`. No account is needed.
 
 ### [ ] D.5 👤 Dry run, at least once, a day before
@@ -145,3 +145,4 @@ Format: `YYYY-MM-DD | task | what changed | files | verified how | open issues`
 - 2026-12-07 | goal change | Tracker rewritten for a one-time demo (local run + Cloudflare quick tunnel). Old server phases removed; Phase D added. | DEPLOYMENT_TASKS.md | n/a | none
 - 2026-12-07 | D.1 | Created demo/demo.env, demo/router.php (404 allow-list/deny-list), demo/start_demo.bat, demo/stop_demo.bat (selective process kill), and demo/README_DEMO.md (with Apache port 8081 fallback). | demo/demo.env, demo/router.php, demo/start_demo.bat, demo/stop_demo.bat, demo/README_DEMO.md, DEPLOYMENT_TASKS.md | Tested php -l on router.php, php -S with demo.env (/ -> 302 /pages/login.view.php, login 200, 14 blocked paths -> 404), and stop_demo.bat. | Full logged-in UI walkthrough + cloudflared tunnel awaits D.5 dry run.
 - 2026-12-07 | D.2 | Ran demo safety checks: SSE/EventSource grep (0), browser-host grep (0), HTTP vs X-Forwarded-Proto HTTPS cookie test, 4-way concurrent request test on php -S (0.011s), and unauthenticated 302 check on 7 protected pages. | DEPLOYMENT_TASKS.md | Grep + Python HTTP/concurrency test script against demo/router.php + demo/demo.env. | none
+- 2026-12-07 | D.4 | Installed Cloudflare cloudflared 2026.12.0. | DEPLOYMENT_TASKS.md | Ran the installed executable with --version successfully. | none
